@@ -61,11 +61,11 @@ describe('filtrarCampos · campos fuera de la lista (P1)', () => {
 });
 
 describe('filtrarCampos · *Id solo con UUID', () => {
-  it.each(['pedidoId', 'tiendaId', 'a1Id', 'trabajoEcoId'])('acepta %s con UUID', (clave) => {
+  it.each(['pedidoId', 'tiendaId', 'aId', 'trabajoEcoId'])('acepta %s con UUID', (clave) => {
     aceptado(clave, UUID);
   });
 
-  it.each(['PedidoId', 'Id', 'pedidoID', 'pedido_Id', 'pedido-Id', 'pedidoid', '1pedidoId', 'pedidoIds'])(
+  it.each(['PedidoId', 'Id', 'pedidoID', 'pedido_Id', 'pedido-Id', 'pedidoid', '1pedidoId', 'pedidoIds', 'a1Id', 'pedido2Id'])(
     'descarta la clave %s aunque el valor sea UUID',
     (clave) => {
       rechazado(clave, UUID);
@@ -108,11 +108,13 @@ describe('filtrarCampos · senal (^SIG[A-Z0-9]+$)', () => {
   it.each(['sigterm', 'TERM', 'SIG', 'SIGTERM\n', 'SIG TERM', 'SIGterm', 15])('descarta %s', (v) => rechazado('senal', v));
 });
 
-describe('filtrarCampos · contexto (^[A-Za-z][A-Za-z0-9_]{0,63}$)', () => {
-  it.each(['NestFactory', 'A', 'a_b1', `A${'b'.repeat(63)}`])('acepta %s', (v) => aceptado('contexto', v));
+describe('filtrarCampos · contexto (^[A-Za-z][A-Za-z_]{0,63}$, sin dígitos; P8)', () => {
+  it.each(['NestFactory', 'A', 'a_b', `A${'b'.repeat(63)}`])('acepta %s', (v) => aceptado('contexto', v));
   it.each([
     '',
     '1Abc',
+    'a_b1',
+    'Nest2',
     '_Abc',
     'con espacio',
     'Nest\nFalso',
@@ -126,13 +128,15 @@ describe('filtrarCampos · contexto (^[A-Za-z][A-Za-z0-9_]{0,63}$)', () => {
 describe('filtrarCampos · variables (arreglo de nombres de variables)', () => {
   it('acepta nombres de variables', () => {
     aceptado('variables', ['DATABASE_URL', 'PORT']);
-    aceptado('variables', ['A', 'API_URL_INTERNA', 'X1']);
+    aceptado('variables', ['A', 'API_URL_INTERNA', 'X']);
   });
 
   it.each([
     ['minúsculas', ['database_url']],
     ['empieza con guion bajo', ['_X']],
     ['empieza con dígito', ['1X']],
+    ['dígito al final', ['X1']],
+    ['dígito en medio', ['DB_2_URL']],
     ['valor secreto', ['postgres://u:clave-INVENTADA-123@localhost:5432/x']],
     ['con salto de línea', ['PORT\n{"nivel":"error"}']],
     ['un elemento malo entre buenos', ['DATABASE_URL', 'abc']],
