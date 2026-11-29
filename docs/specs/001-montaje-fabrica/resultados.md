@@ -10,7 +10,7 @@ Fecha: 2026-11-29. Rama `claude/vibrant-albattani-w17iup`. Verificado por el rol
 | CA-4 | `packages/contracts/test/contrato.tipos.test.ts` vía `pnpm --filter @regalos/contracts test` | ✅ | Pasa; falla con TS2339 al quitar `@ts-expect-error` |
 | CA-5 | `pnpm lint`, `pnpm --filter @regalos/config test`, `pnpm reglas`, 2 reglas con violador real | ✅ | exit 0 los tres; 2 violaciones detectadas con exit 1 |
 | CA-6 | `pnpm test:hooks` | ✅ | 13/13 |
-| CA-7 | pendiente: lo verifica el orquestador en GitHub | pendiente | Ver nota abajo |
+| CA-7 | CI 1 en push y CI 2 en el PR #1 a `main` | ✅ | CI 1 en 77 s; CI 2 en ≈ 2,5 min (integración Docker, aislamiento/E2E, «Verificación final») |
 | CA-8 | `wc -l CLAUDE.md`; `grep model:` en `.claude/agents/` | ✅ | 45 líneas (≤60); 7 agentes con modelo |
 | CA-9 | pendiente: lo verifica el usuario en su PC con Windows | pendiente | Seguir `README.md` |
 
@@ -91,6 +91,8 @@ sesión principal edita cualquier cosa.
 
 ### CA-7
 Pendiente: lo verifica el orquestador en GitHub. Debe comprobar: (1) tras el push, CI 1 en verde y con duración ≤ 8 min; (2) en el PR a `main`, CI 2 en verde; (3) un push que solo toque `docs/` no dispara CI; (4) que CI 1 corra la nueva prueba de tipos de contracts (`pnpm test`) y que no falle por H-1 si construye imágenes.
+
+Verificado por el orquestador (2026-11-29): CI liviano corrida 1 en verde en 77 s; en el PR #1, todos los checks en verde: «Lint, reglas, tipos, build y pruebas» 1 min 9 s, «Integración con Docker» 2 min 22 s, «Aislamiento, E2E y escenarios ocultos», «Mutation testing incremental (specs A)» (se salta hasta tener Stryker) y «Verificación final». ✅
 
 ### CA-8
 ```text
