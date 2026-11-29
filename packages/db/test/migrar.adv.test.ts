@@ -1,13 +1,16 @@
 // Spec 003 · T11 · Ronda adversarial 1 sobre el arranque real de migraciones (CA-1, CA-9).
-// Compila a `node_modules/.cache/adv-dist` para no pisar el `dist` de las pruebas de T5.
+// Compila a `node_modules/.cache/adv/dist` para no pisar el `dist` de las pruebas de T5, y enlaza
+// `node_modules/.cache/adv/migraciones` a la carpeta real: migrar.js la busca en `../migraciones`.
 // Datos inventados (Ley 29733): clave clave-INVENTADA-123.
 import { spawnSync } from 'node:child_process';
+import { mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { carpetaTemporal, ejecutar, lineas, puertoLibre } from './proceso.js';
 
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
-const SALIDA = `${RAIZ}node_modules/.cache/adv-dist`;
+const BASE = `${RAIZ}node_modules/.cache/adv`;
+const SALIDA = `${BASE}/dist`;
 const PRINCIPAL = `${SALIDA}/migrar.js`;
 const TSC = `${RAIZ}node_modules/typescript/bin/tsc`;
 const CLAVE = 'clave-INVENTADA-123';
@@ -21,6 +24,9 @@ beforeAll(() => {
     { cwd: RAIZ, encoding: 'utf8' },
   );
   if (r.status !== 0) throw new Error(`no compiló:\n${r.stdout}${r.stderr}`);
+  mkdirSync(BASE, { recursive: true });
+  rmSync(`${BASE}/migraciones`, { recursive: true, force: true });
+  symlinkSync(`${RAIZ}migraciones`, `${BASE}/migraciones`, 'dir');
   tmp = carpetaTemporal();
 }, 300_000);
 
