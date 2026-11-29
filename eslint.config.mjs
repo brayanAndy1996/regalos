@@ -9,13 +9,7 @@ export default [
   {
     files: [
       'apps/api/src/eco.ts',
-      'apps/api/src/main.ts',
-      'apps/worker/src/main.ts',
-      'apps/panel/src/app/page.tsx',
-      'apps/marketplace/src/app/page.tsx',
-      'packages/db/src/migrar.ts',
       'packages/db/src/conexion.ts',
-      'packages/db/drizzle.config.ts',
     ],
     rules: {
       'regalos/sin-process-env': 'off',
