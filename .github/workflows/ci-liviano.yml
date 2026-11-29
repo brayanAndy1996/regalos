@@ -68,7 +68,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: node scripts/verificar-rutas-rol.mjs "$BASE" "$HEAD"
+        run: node scripts/verificar-rutas-rol.mjs "$BASE" "$HEAD" --resumen "$GITHUB_STEP_SUMMARY"
 
   liviano:
     name: Lint, reglas, tipos, build y pruebas

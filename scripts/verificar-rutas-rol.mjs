@@ -3,11 +3,14 @@
 // (exactamente uno) y evalúa cada ruta tocada con la tabla del hook de roles, que es la única fuente.
 // `Rol: usuario` omite el control de rutas y se lista en el resumen.
 //
-// Uso: node scripts/verificar-rutas-rol.mjs <base> <head> [<respaldo>]   (respaldo por defecto: origin/main)
+// Uso: node scripts/verificar-rutas-rol.mjs <base> <head> [<respaldo>] [--resumen <archivo>]
+// (respaldo por defecto: origin/main; sin --resumen no se escribe resumen en archivo).
 // Salida: 0 sin problemas · 1 violación o trailer inválido · 2 uso o error de git.
 import { spawnSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { REGLAS, razonRuta } from '../.claude/hooks/limites-rol.mjs';
+
+const USO = 'Uso: node scripts/verificar-rutas-rol.mjs <base> <head> [<respaldo>] [--resumen <archivo>]';
 
 const ROL_USUARIO = 'usuario';
 
@@ -59,10 +62,27 @@ function rutasTocadas(sha) {
   return rutas;
 }
 
+// Separa los posicionales de `--resumen <archivo>`, que puede ir en cualquier posición.
+function leerArgumentos(args) {
+  const posicionales = [];
+  let archivoResumen;
+  let uso = false;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--resumen') {
+      if (i + 1 >= args.length) uso = true;
+      else archivoResumen = args[++i];
+    } else {
+      posicionales.push(args[i]);
+    }
+  }
+  return { posicionales, archivoResumen, uso };
+}
+
 function main() {
-  const [base, head, respaldo = 'origin/main'] = process.argv.slice(2);
-  if (head === undefined) {
-    console.error('Uso: node scripts/verificar-rutas-rol.mjs <base> <head> [<respaldo>]');
+  const { posicionales, archivoResumen, uso } = leerArgumentos(process.argv.slice(2));
+  const [base, head, respaldo = 'origin/main'] = posicionales;
+  if (uso || head === undefined || posicionales.length > 3) {
+    process.stderr.write(`${USO}\n`);
     return 2;
   }
   const desde = resolverBase(base, head, respaldo);
@@ -91,9 +111,8 @@ function main() {
     `Rutas por rol: ${commits.length} commit(s) revisados, ${fallos} problema(s).`,
     usuario.length ? `Commits con Rol: ${ROL_USUARIO} (sin control de rutas): ${usuario.map((c) => `${c} ${ROL_USUARIO}`).join(', ')}` : null,
   ].filter(Boolean);
-  console.log(resumen.join('\n'));
+  process.stdout.write(`${resumen.join('\n')}\n`);
 
-  const archivoResumen = process.env.GITHUB_STEP_SUMMARY;
   if (archivoResumen) {
     const md = ['## Rutas por rol', '', ...resumen.map((l) => `- ${l}`), ''].join('\n');
     appendFileSync(archivoResumen, md + '\n');
@@ -105,6 +124,6 @@ try {
   process.exitCode = main();
 } catch (e) {
   if (!(e instanceof ErrorGit)) throw e;
-  console.error(e.message);
+  process.stderr.write(`${e.message}\n`);
   process.exitCode = 2;
 }
