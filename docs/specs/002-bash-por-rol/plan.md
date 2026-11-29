@@ -30,15 +30,15 @@ Diseño y alternativas completas en el ADR 0017 (`docs/adr/0017-aislamiento-de-r
   2. Salvo tester, búsqueda recursiva sin ruta o con ruta ancestro (`.`, `docs`, `docs/specs`, `docs/specs/<x>`, una carpeta que contiene la raíz, comodines que abarquen alguno de ellos, rutas con `$` o `~` sin resolver) → bloqueo. Grep sin `path` o con ancestro, igual.
   3. Destinos: tokenizador propio con comillas simples y dobles; `\` es literal y se normaliza a `/`; separa por `|`, `;`, `&&`, `||`, `&`, `$(`, `` ` ``, paréntesis y salto de línea; ignora cuerpos de heredoc y `>&n`. `cp`/`ln`: último argumento o `-t`, y si es carpeta, `carpeta/<nombre del origen>`; `mv`: orígenes y destino. Cada destino se resuelve contra `cwd` y, si cae en la raíz, pasa por `razonRuta` con el mensaje de Write. Fuera del proyecto y `/dev/*` → permite.
 
-**Script** (`node scripts/verificar-rutas-rol.mjs <base> <head> [<respaldo>]`, sin dependencias)
+**Script** (`node scripts/verificar-rutas-rol.mjs <base> <head> [<respaldo>] [--resumen <archivo>]`, sin dependencias)
 
 - Si `<base>` es vacío, ceros o no existe (rama nueva, force-push) → `git merge-base <respaldo> <head>`; respaldo por defecto `origin/main`.
 - Commits: `git rev-list --no-merges --reverse base..head`. Trailer: `git interpret-trailers --parse`; exactamente un `Rol:` con un rol de `REGLAS.roles` o `usuario`.
 - Rutas: `git diff-tree -r -z --name-status -M --root <sha>`; borradas y ambos lados de un renombre.
-- Stdout: `<sha corto> <rol> <ruta>: <razón>` por violación; `<sha corto>: <problema>; cada commit lleva un trailer «Rol: <rol>»` por trailer ausente, desconocido o repetido; al final, resumen con commits revisados y los de `Rol: usuario`, también en `$GITHUB_STEP_SUMMARY` si existe.
+- Stdout: `<sha corto> <rol> <ruta>: <razón>` por violación; `<sha corto>: <problema>; cada commit lleva un trailer «Rol: <rol>»` por trailer ausente, desconocido o repetido; al final, resumen con commits revisados y los de `Rol: usuario`, y también añadido al archivo de `--resumen <archivo>` si se pasa. El script escribe con `process.stdout.write` / `process.stderr.write` (no `console`) y no lee variables de entorno (`regalos/sin-process-env`).
 - Salida: 0 sin problemas; 1 alguna violación o trailer inválido; 2 uso o error de git.
 
-**Job** «Rutas por rol»: omitido en push a `main`; `fetch-depth: 0`, `setup-node` con `.nvmrc`, sin `pnpm install`; base = `pull_request.base.sha` o `event.before`, head = `pull_request.head.sha` o `github.sha`; `timeout-minutes: 3`.
+**Job** «Rutas por rol»: omitido en push a `main`; `fetch-depth: 0`, `setup-node` con `.nvmrc`, sin `pnpm install`; base = `pull_request.base.sha` o `event.before`, head = `pull_request.head.sha` o `github.sha`; pasa el resumen con `--resumen "$GITHUB_STEP_SUMMARY"`; `timeout-minutes: 3`.
 
 ## Decisiones y alternativas descartadas
 
@@ -57,6 +57,7 @@ Diseño y alternativas completas en el ADR 0017 (`docs/adr/0017-aislamiento-de-r
 - **Historial**: los commits previos de la rama no tienen `Rol:`; devops los reescribe antes del PR o CA-10 queda rojo.
 - **Hooks en caliente**: el matcher nuevo exige sesión nueva o recargar hooks antes de CA-5.
 - **CA-9** se arma en un clon temporal fuera del proyecto: el hook bloquearía a devops escribir `docs/x.md`.
+- **Lint de `scripts/`**: aplica las mismas reglas que el código de producto (`sin-process-env`, `no-console`) y se corre antes de abrir el PR.
 
 ## Checklist de la fábrica
 
