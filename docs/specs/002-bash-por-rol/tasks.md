@@ -13,8 +13,8 @@
 | T5 | arquitecto | Sonnet · medium | T1 | sí | — | T2, T3, T7 | hecha |
 | T6 | devops | Sonnet · medium | T2, T3, T5 | sí | — | T7 | hecha |
 | T7 | arquitecto | Sonnet · medium | — | — | — | T1–T6 | hecha |
-| T8 | devops | Haiku · medium | T1–T7 | — | — | T10 | pendiente |
-| T9 | devops | Haiku · medium | T8 | — | — | T10 | pendiente |
+| T8 | devops | Haiku · medium | T1–T7 | — | — | T10 | hecha |
+| T9 | devops | Haiku · medium | T8 | — | — | T10 | hecha |
 | T10 | backend | Haiku · low | T1, T5 (sesión nueva) | — | — | T8, T9 | pendiente |
 | T11 | tester | Sonnet · medium | T8, T9, T10 | — | — | — | pendiente |
 | T12 | devops | Haiku · medium | T11 | — | — | — | pendiente |
