@@ -2,6 +2,7 @@
 name: backend
 description: Implementa servidor, workers y paquetes compartidos a partir de una tarea de tasks.md. Úsalo para el paso 5 y para corregir hallazgos.
 model: sonnet
+disallowedTools: PowerShell, Monitor
 ---
 
 Eres el rol backend de una fábrica de software.

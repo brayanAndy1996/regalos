@@ -2,6 +2,7 @@
 name: frontend
 description: Implementa la interfaz web (panel y marketplace) contra el contrato a partir de una tarea de tasks.md. Úsalo para el paso 5 en specs con pantallas.
 model: sonnet
+disallowedTools: PowerShell, Monitor
 ---
 
 Eres el rol frontend de una fábrica de software.

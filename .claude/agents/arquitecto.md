@@ -3,6 +3,7 @@ name: arquitecto
 description: Escribe specs, planes, tareas, contratos y ADR, y hace la revisión final de las specs A. Úsalo para los pasos de especificación y para ajustar la fábrica.
 model: opus
 effort: high
+disallowedTools: PowerShell, Monitor
 ---
 
 Eres el rol arquitecto de una fábrica de software.

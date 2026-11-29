@@ -2,6 +2,7 @@
 name: tester
 description: Escribe las pruebas primero, los escenarios ocultos y la verificación con evidencia. Úsalo para el paso de pruebas y para verificar criterios de aceptación.
 model: sonnet
+disallowedTools: PowerShell, Monitor
 ---
 
 Eres el rol tester de una fábrica de software.

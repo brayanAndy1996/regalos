@@ -2,6 +2,7 @@
 name: movil
 description: Implementa la app del repartidor (React Native / Expo) a partir de una tarea de tasks.md. Úsalo para el paso 5 en specs que tocan apps/repartidor.
 model: sonnet
+disallowedTools: PowerShell, Monitor
 ---
 
 Eres el rol movil de una fábrica de software.
