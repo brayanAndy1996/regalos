@@ -5,7 +5,7 @@ Una línea por spec; el detalle va en su `cierre.md`. Estados: borrador → apro
 | Spec | Nivel | Estado | Tarea actual | Nota (≤ 200 caracteres) |
 | --- | --- | --- | --- | --- |
 | 001-montaje-fabrica | D | hecha | — | Fusionada a main por el PR #1. CA-9 (prueba del usuario en Windows) pendiente de confirmar |
-| 002-bash-por-rol | D | verificada | — | PR #2 abierto con CI liviano en verde; pendiente que el usuario fusione y borre la rama prueba/002-fuera-de-rol |
+| 002-bash-por-rol | D | hecha | — | Fusionada a main por el PR #2. Hook sobre Bash y check «Rutas por rol»; todo commit lleva trailer `Rol:`. Sigue 003-config-y-logger (A) |
 | 003-config-y-logger | A | pendiente | — | Primera A: estrena ocultos y mutation; vacía parte de H-6 |
 | 004-aislamiento-tiendas | A | pendiente | — | Envoltorios y RLS; borra el bloque de exenciones de H-6 |
 | 005-acceso-y-sesiones | A | pendiente | — | — |
