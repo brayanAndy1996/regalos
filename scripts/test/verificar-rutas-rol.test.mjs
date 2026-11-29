@@ -36,8 +36,8 @@ function repo() {
   return { dir, base, escribir, commit };
 }
 
-function correr({ dir }, args, env = {}) {
-  return spawnSync('node', [script, ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: '', ...env } });
+function correr({ dir }, args) {
+  return spawnSync('node', [script, ...args], { cwd: dir, encoding: 'utf8' });
 }
 
 const corto = (dir, sha) => git(dir, ['rev-parse', '--short', sha]);
@@ -129,12 +129,12 @@ test('CA-8: Rol: usuario que toca docs/x.md -> sale 0 y aparece en el resumen', 
   r.escribir('docs/x.md');
   const sha = r.commit('Cambio del usuario\n\nRol: usuario\n');
   const resumen = path.join(r.dir, '..', `resumen-${path.basename(r.dir)}.md`);
-  const s = correr(r, [r.base, sha], { GITHUB_STEP_SUMMARY: resumen });
+  const s = correr(r, [r.base, '--resumen', resumen, sha]);
   temporales.push(resumen);
   assert.equal(s.status, 0, s.stdout + s.stderr);
   assert.ok(s.stdout.includes(corto(r.dir, sha)), s.stdout);
   assert.match(s.stdout, /usuario/);
-  assert.ok(existsSync(resumen), 'debe escribir $GITHUB_STEP_SUMMARY');
+  assert.ok(existsSync(resumen), 'debe escribir el archivo indicado con --resumen');
   assert.ok(readFileSync(resumen, 'utf8').includes(corto(r.dir, sha)));
 });
 
