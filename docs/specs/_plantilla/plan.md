@@ -19,7 +19,7 @@
 - [ ] ¿Toca stock? → solo vía el servicio de reservas (`aplicacion/inventario`), nunca descontar sin reserva previa
 - [ ] ¿Envía WhatsApp o llama a Meta? → solo vía `enviarWhatsApp()`; simulador por defecto, envío real solo con `META_ENVIO_REAL=si`
 - [ ] ¿Toca fechas u horas? → guardado en UTC (`timestamptz`), evaluado en America/Lima solo en `dominio/tiempo`, hora actual por `Reloj`, vigencias `[inicio, fin)`
-- [ ] ¿Toca datos personales? → Ley 29733: nada en logs ni mensajes de error (logger con campos censurados), datos inventados en pruebas
+- [ ] ¿Toca datos personales? → Ley 29733: nada en logs ni mensajes de error (logger con lista de campos permitidos, ADR 0018), datos inventados en pruebas
 - [ ] ¿Toca secretos o variables de entorno? → solo en `packages/config`, validadas con zod; nada secreto en `NEXT_PUBLIC_*`
 - [ ] ¿Cambia la base? → migración compatible con la versión anterior del código (expandir primero, contraer después)
 - [ ] ¿Encola trabajos? → `encolar()` dentro de la misma transacción; manejador idempotente

@@ -1,0 +1,78 @@
+# 003 · Config y logger
+Nivel: A · Estado: aprobada (2026-11-29) · Requerimientos: RNF-08, RNF-10, RNF-12, RNF-13, H-6 · ADR: 0016 (enmendado), 0018
+
+## Objetivo
+
+Config validada con zod al arrancar (api, worker, panel, marketplace, migraciones) y logger estructurado con **lista de campos permitidos** que nunca emite datos personales ni secretos: el contrato de config y de log del backlog.
+
+## Alcance
+
+1. `packages/config`: esquemas de servidor y web, carga, defectos de desarrollo y fallo de arranque.
+2. Logger (pino) con campos permitidos y errores seguros; adaptador del logger de Nest; `unhandledRejection` y `uncaughtException` en api y worker.
+3. Migrar los seis archivos de H-6 (los dos `main.ts`, las dos `page.tsx`, `migrar.ts`, `drizzle.config.ts`) y sacarlos de las exenciones de `eslint.config.mjs`.
+4. ADR 0018 y §3 y §4 de `03-arquitectura.md`.
+
+## Fuera de alcance
+
+- `eco.ts` y `conexion.ts`: siguen exentos hasta la 004.
+- Logs del navegador y del repartidor; monitoreo externo de errores; rotación de logs.
+- Registro por petición en la API (la ruta del seguimiento lleva un token).
+- Logs en `packages/aplicacion` (no depende de `config`).
+- Variables de integraciones: las agrega cada spec. `.env` del VPS: 027.
+
+## Nivel de riesgo
+
+1. Dinero o stock: no.
+2. Datos ajenos: sí · un campo o un error mal filtrado saca celular, dirección o dedicatoria a los logs.
+3. Invisible: sí · nadie lee los logs hasta que el dato ya salió.
+4. Combinaciones o concurrencia: no.
+5. Costo externo o cliente real: no.
+
+Resultado → **A**: TDD, ocultos, 1 ronda adversarial, mutation testing y revisión final del arquitecto.
+
+## Criterios de aceptación
+
+«Salida» = stdout y stderr del proceso. Datos inventados: celular `987654321`, dirección `Jr. Inventado 123`, dedicatoria `Feliz día, mamá`, clave `clave-INVENTADA-123`.
+
+- **CA-1**: Con `ENTORNO=produccion` sin `DATABASE_URL`, api, worker y migraciones salen con 1 y la salida es una sola línea JSON con `evento: "config.invalida"` y `variables: ["DATABASE_URL"]`.
+- **CA-2**: Con `DATABASE_URL=postgres://u:clave-INVENTADA-123@localhost:99999/x` y `PORT=abc`, la api sale con 1, `variables` es `["DATABASE_URL","PORT"]` (orden alfabético) y la salida no contiene `clave-INVENTADA-123`, `postgres://` ni `abc`.
+- **CA-3**: Sin `.env` ni `ENTORNO` (= `desarrollo`): api en 3000, base `postgres://regalos:regalos_dev@localhost:5432/regalos`, API interna `http://localhost:3000/api`; `pnpm dev:docker` levanta los 5 servicios (RNF-10, RNF-13).
+- **CA-4**: La config está congelada (`Object.isFrozen`); `PORT` es entero de 1 a 65535.
+- **CA-5**: `log.info("pedido.creado", { pedidoId: <UUID>, celular, direccion, dedicatoria, duracionMs: 12 })` emite una línea JSON con exactamente las claves `nivel, hora, servicio, evento, pedidoId, duracionMs, descartados`, con `descartados: 3`, y sin los tres datos inventados.
+- **CA-6**: Un `evento` fuera de `^[a-z0-9_]+(\.[a-z0-9_]+)*$` sale como `evento.invalido`; un `*Id` que no es UUID y todo objeto o arreglo (salvo `variables` y `error`) se descartan y suman a `descartados`. Ningún valor contiene `\n`.
+- **CA-7**: `log.error("x", { error })` con un `Error` cuyo `message` contiene el celular y con `code: "23505"` emite `error: { tipo: "Error", codigo: "23505" }`, sin mensaje ni pila.
+- **CA-8**: Los logs de Nest salen por el logger como `nest.<nivel>` con `contexto`; un handler que lanza un error con el celular responde 500 y la salida no contiene `987654321`.
+- **CA-9**: En api y worker, un `unhandledRejection` o `uncaughtException` emite una línea `proceso.error_no_controlado` con `error.tipo` y sale con 1.
+- **CA-10**: El worker emite por el logger sus eventos actuales (`worker.listo`, `prueba.eco.procesado`, `worker.cerrando`, `worker.cerrado`, `boss.error`); las migraciones, `migraciones.aplicadas`.
+- **CA-11**: Con `API_URL_INTERNA=no-es-url`, `next start` del panel y del marketplace sale con código ≠ 0, con `config.invalida` y sin `no-es-url` en la salida; `.next/static` no contiene el valor de `API_URL_INTERNA`.
+- **CA-12**: Las exenciones de `eslint.config.mjs` quedan solo con `eco.ts` y `conexion.ts`; fuera de `packages/config`, `process.env` solo aparece en ellos y en `*.config.*` (exentos en `eslint-base.mjs`).
+- **CA-13**: `pnpm lint`, `pnpm typecheck`, `pnpm test` y ocultos en verde; umbrales de la sección siguiente cumplidos.
+
+## Casos de oro que aplican
+
+Ninguno (los CO-xx son de dinero, stock y aislamiento).
+
+## Escenarios ocultos y mutation testing
+
+Ocultos (tester, `holdout/`, del más dañino al menos):
+1. Dato personal en un log: campo no permitido, anidado, dentro de `evento` o de un `*Id`.
+2. Dato personal en un error: `message`, `detail` de Postgres, excepción que Nest o Node imprimen por su cuenta.
+3. Secreto impreso al fallar la validación: la clave de `DATABASE_URL` o el valor inválido en la salida o en la excepción.
+4. Línea falsa inyectada con saltos de línea o comillas.
+5. Valor del servidor en `.next/static` o en una variable `NEXT_PUBLIC_*`.
+
+Mutation testing: archivos de `packages/config/src/` (esquemas y carga, logger, lista de permitidos, serialización de errores); no las reglas de lint. Umbral: cobertura ≥ 90 % por archivo (líneas y ramas), mutantes muertos ≥ 80 %.
+
+## Preguntas abiertas
+
+Ninguna.
+
+## Decisiones del usuario
+
+- 2026-11-29 · P1 (A): lista cerrada de campos permitidos (`nivel`, `hora`, `servicio`, `evento`, `*Id` solo UUID, `duracionMs`, `codigoHttp`, `puerto`, `senal`, `contexto`, `variables`, `error`); el resto se descarta y se cuenta.
+- 2026-11-29 · P2 (A): los errores se registran solo con `tipo` y `codigo`; nunca `message` ni pila.
+- 2026-11-29 · P3 (A): siempre JSON de una línea, también en desarrollo; para leerlo, `pino-pretty` en la terminal.
+- 2026-11-29 · P4 (A): `ENTORNO` (`desarrollo` por defecto, `prueba`, `produccion`); defectos locales salvo en producción; si falla, sale con 1 listando solo nombres de variables.
+- 2026-11-29 · P5 (A): panel y marketplace validan al arrancar `next start` (`instrumentation.ts`); `next.config.ts` usa el mismo esquema en el build para los rewrites.
+- 2026-11-29 · P6 (A): subruta `@regalos/config/web` sin pino ni variables de servidor; el lint prohíbe a los clientes la raíz `@regalos/config`.
+- 2026-11-29 · P7 (A): `drizzle.config.ts` importa la config de `@regalos/config` (se acaba la divergencia de la clave por defecto).
