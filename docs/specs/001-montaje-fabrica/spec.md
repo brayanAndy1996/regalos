@@ -1,5 +1,5 @@
 # 001 · Montaje de la fábrica
-Nivel: D · Estado: borrador · Requerimientos: RNF-02, RNF-10, RNF-12, RNF-13 · ADR 0001–0016
+Nivel: D · Estado: aprobada (2026-11-29) · Requerimientos: RNF-02, RNF-10, RNF-12, RNF-13 · ADR 0001–0016
 
 ## Objetivo
 
@@ -51,8 +51,9 @@ Ninguno (sin lógica de negocio).
 
 ## Preguntas abiertas
 
-- ¿El usuario usa Windows, macOS o Linux en su PC? Define qué pasos del README se prueban primero.
+- Ninguna.
 
 ## Decisiones del usuario
 
 - 2026-11-29: el sistema debe poder probarse en la PC local del usuario (RNF-13).
+- 2026-11-29: el usuario usa **Windows**; el README prioriza Windows con WSL2 y Docker Desktop.
