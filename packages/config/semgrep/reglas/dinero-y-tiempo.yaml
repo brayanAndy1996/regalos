@@ -1,0 +1,55 @@
+# ADR 0016 · Dinero en `integer` (céntimos) y tiempo en `timestamptz` (UTC), en migraciones y en el esquema de Drizzle.
+rules:
+  - id: dinero-columna-no-entera
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      El dinero se guarda como `integer` terminado en `_centimos` (ADR 0016). Prohibido real, double precision,
+      float, numeric, decimal y money en columnas.
+    paths:
+      include: ['**/migraciones/**/*.sql']
+    pattern-either:
+      - pattern-regex: '(?im)^\s*"?[a-z_]\w*"?\s+(real|double\s+precision|numeric|decimal|money|float\d?)\b'
+      - pattern-regex: '(?i)\b(ADD\s+COLUMN\s+(IF\s+NOT\s+EXISTS\s+)?"?\w+"?\s+|ALTER\s+COLUMN\s+"?\w+"?\s+(SET\s+DATA\s+)?TYPE\s+)(real|double\s+precision|numeric|decimal|money|float\d?)\b'
+    metadata: { adr: '0016', ca: 'CA-5' }
+
+  - id: dinero-columna-no-entera-drizzle
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      El dinero se guarda como `integer` terminado en `_centimos` (ADR 0016). Prohibido `real`, `doublePrecision`,
+      `numeric`, `decimal` y `money` en el esquema.
+    paths:
+      include: ['**/packages/db/src/**', '**/schema/**']
+    pattern-either:
+      - pattern: real(...)
+      - pattern: doublePrecision(...)
+      - pattern: numeric(...)
+      - pattern: decimal(...)
+      - pattern: money(...)
+    metadata: { adr: '0016', ca: 'CA-5' }
+
+  - id: tiempo-timestamp-sin-zona
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Las fechas con hora se guardan en `timestamptz` (UTC); `timestamp` sin zona está prohibido (ADR 0016).
+      `date` solo para días de calendario de Lima.
+    paths:
+      include: ['**/migraciones/**/*.sql']
+    pattern-either:
+      - pattern-regex: '(?im)^\s*"?[a-z_]\w*"?\s+timestamp\b(?!\s*(\(\d+\))?\s*with\s+time\s+zone)'
+      - pattern-regex: '(?i)\b(ADD\s+COLUMN\s+(IF\s+NOT\s+EXISTS\s+)?"?\w+"?\s+|ALTER\s+COLUMN\s+"?\w+"?\s+(SET\s+DATA\s+)?TYPE\s+)timestamp\b(?!\s*(\(\d+\))?\s*with\s+time\s+zone)'
+    metadata: { adr: '0016', ca: 'CA-5' }
+
+  - id: tiempo-timestamp-sin-zona-drizzle
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      En Drizzle, `timestamp(...)` exige `{ withTimezone: true }` (timestamptz, ADR 0016).
+    paths:
+      include: ['**/packages/db/src/**', '**/schema/**']
+    patterns:
+      - pattern: timestamp(...)
+      - pattern-not: 'timestamp(..., { ..., withTimezone: true, ... })'
+    metadata: { adr: '0016', ca: 'CA-5' }

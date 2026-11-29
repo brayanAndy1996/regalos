@@ -1,0 +1,151 @@
+# Nivel 2 · CI completo. Meta: <= 30 min. Jobs en paralelo.
+# Corre en PR hacia main, push a main y a mano. SIN paths-ignore a propósito: así «Verificación final»
+# siempre aparece y puede ser el único check requerido de la protección de rama. Si el cambio es
+# solo documentación, los jobs pesados se saltan y «Verificación final» pasa en verde.
+name: CI completo
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-completo-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  CI: "true"
+  TURBO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  cambios:
+    name: Detectar si hay cambios de código
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      codigo: ${{ steps.filtro.outputs.codigo }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: filtro
+        name: Comparar contra la base
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            base="${{ github.event.before }}"
+          else
+            base=""
+          fi
+          # Sin base fiable (manual, rama nueva): se asume que hay código.
+          if [ -z "$base" ] || ! git cat-file -e "$base" 2>/dev/null || echo "$base" | grep -qE '^0+$'; then
+            echo "codigo=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          otros=$(git diff --name-only "$base" HEAD | grep -vE '^(docs/|\.claude/skills/)|\.md$' || true)
+          if [ -n "$otros" ]; then echo "codigo=true" >> "$GITHUB_OUTPUT"; else echo "codigo=false" >> "$GITHUB_OUTPUT"; fi
+
+  integracion-docker:
+    name: Integración con Docker
+    needs: cambios
+    if: needs.cambios.outputs.codigo == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Levantar el entorno completo
+        run: docker compose -f infra/compose.dev.yml up --build -d
+
+      - name: Esperar a que la API esté sana
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:3000/api/salud >/dev/null 2>&1; then exit 0; fi
+            sleep 5
+          done
+          echo "La API no quedó sana a tiempo"; exit 1
+
+      - name: Comprobar /api/salud
+        run: |
+          r=$(curl -fsS http://localhost:3000/api/salud)
+          echo "$r"
+          echo "$r" | grep -q '"estado":"ok"' && echo "$r" | grep -q '"base":"ok"'
+
+      - name: Comprobar panel y marketplace
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:3001 | grep -q "Sistema en línea" && curl -fsS http://localhost:3002 | grep -q "Sistema en línea" && ok=1 && break
+            sleep 4
+          done
+          [ "${ok:-}" = "1" ] || { echo "Panel o marketplace sin «Sistema en línea»"; exit 1; }
+
+      - name: Comprobar /api/salud a través del panel
+        run: |
+          r=$(curl -fsS http://localhost:3001/api/salud)
+          echo "$r"
+          echo "$r" | grep -q '"estado":"ok"' && echo "$r" | grep -q '"base":"ok"'
+
+      - name: Mostrar logs si falló
+        if: failure()
+        run: docker compose -f infra/compose.dev.yml logs --no-color --tail=200
+
+      - name: Bajar todo
+        if: always()
+        run: docker compose -f infra/compose.dev.yml down -v
+
+  aislamiento-e2e:
+    name: Aislamiento, E2E y escenarios ocultos
+    needs: cambios
+    if: needs.cambios.outputs.codigo == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+      # Por ahora no hay pruebas: tests/aislamiento y tests/e2e usan --passWithNoTests.
+      # Las specs de nivel A los llenarán (aislamiento entre clientes, E2E web y escenarios ocultos).
+      - name: Pruebas de aislamiento y E2E
+        run: pnpm --filter @regalos/tests-aislamiento --filter @regalos/tests-e2e run test
+
+  mutantes:
+    name: Mutation testing incremental (specs A)
+    needs: cambios
+    if: needs.cambios.outputs.codigo == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # Placeholder: Stryker aún no está instalado. Cuando exista stryker.config.*, reemplazar el
+      # paso por la ejecución incremental sobre los archivos que tocó la spec A (PR de specs A).
+      - name: Verificar configuración de mutantes
+        run: |
+          if ls stryker.config.* packages/*/stryker.config.* >/dev/null 2>&1; then
+            echo "::error::Hay configuración de Stryker: implementar aquí la ejecución incremental."; exit 1
+          fi
+          echo "Mutation testing omitido: Stryker aún no está configurado (se activará con la primera spec A)."
+
+  verificacion-final:
+    name: Verificación final
+    # Único check requerido en la protección de main.
+    needs: [cambios, integracion-docker, aislamiento-e2e, mutantes]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Evaluar resultados
+        run: |
+          echo "cambios=${{ needs.cambios.result }} docker=${{ needs.integracion-docker.result }} e2e=${{ needs.aislamiento-e2e.result }} mutantes=${{ needs.mutantes.result }}"
+          for r in "${{ needs.cambios.result }}" "${{ needs.integracion-docker.result }}" "${{ needs.aislamiento-e2e.result }}" "${{ needs.mutantes.result }}"; do
+            case "$r" in success|skipped) ;; *) echo "Falló un job"; exit 1;; esac
+          done

@@ -1,0 +1,58 @@
+// Configuración ESLint compartida del monorepo (flat config, ESLint 10 + typescript-eslint 8).
+import tseslint from 'typescript-eslint';
+import regalos from './eslint-plugin-regalos/index.mjs';
+
+const TS = ['**/*.{ts,tsx,mts,cts}'];
+const CODIGO = ['**/*.{ts,tsx,mts,cts,js,mjs,cjs}'];
+
+export const ignorados = [
+  '**/dist/**',
+  '**/.next/**',
+  '**/node_modules/**',
+  '**/.turbo/**',
+  '**/coverage/**',
+  '**/next-env.d.ts',
+  // Ejemplos que violan reglas a propósito (CA-5): solo los lee la prueba.
+  'packages/config/semgrep/ejemplos/**',
+];
+
+export default tseslint.config(
+  { ignores: ignorados },
+  ...tseslint.configs.recommended.map((c) => ({ ...c, files: TS })),
+  {
+    files: CODIGO,
+    plugins: { regalos },
+    rules: {
+      'regalos/dinero-sin-flotantes': 'error',
+      'regalos/aislamiento-db': 'error',
+      'regalos/whatsapp-envoltorio': 'error',
+      'regalos/sin-process-env': 'error',
+      'regalos/zona-horaria': 'error',
+      // ADR 0016: sin secretos ni datos personales en logs; el logger único (pino) reemplaza a console.
+      'no-console': 'error',
+    },
+  },
+  {
+    // Contrato: los clientes solo hablan con la API tipada, nunca con la base ni con la lógica.
+    files: ['apps/panel/**', 'apps/marketplace/**', 'apps/repartidor/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^@regalos/(db|aplicacion|dominio|integraciones)(/|$)',
+              message: 'Los clientes no importan db, aplicacion, dominio ni integraciones: usan el cliente tipado del contrato.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Las pruebas de las reglas contienen código que viola reglas, como texto; los archivos .mjs de configuración corren en Node.
+    // Herramientas y configuración (no son código de aplicación): pueden leer el entorno y escribir en consola.
+    files: ['**/*.config.{js,mjs,cjs,ts}', '.claude/**', 'packages/config/eslint-*.mjs', 'packages/config/bin/**', 'packages/config/eslint-plugin-regalos/**', 'packages/config/test/**'],
+    rules: { 'no-console': 'off', 'regalos/sin-process-env': 'off' },
+  },
+);

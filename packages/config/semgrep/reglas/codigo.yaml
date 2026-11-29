@@ -1,0 +1,54 @@
+# ADR 0013 / 0016 · Lo que ESLint no ve bien: escritura de stock, URL de Meta y secretos públicos.
+rules:
+  - id: stock-solo-servicio-de-reservas
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      Solo el servicio de reservas (`packages/aplicacion/src/inventario/`) escribe en `existencias`, `reservas` y
+      `movimientos_stock` (ADR 0013).
+    paths:
+      include: ['**/*.ts', '**/*.tsx']
+      exclude: ['**/aplicacion/src/inventario/**']
+    pattern-either:
+      - pattern: $DB.insert($T). ...
+      - pattern: $DB.update($T). ...
+      - pattern: $DB.delete($T). ...
+    metavariable-regex:
+      metavariable: $T
+      regex: '^(existencias|reservas|movimientosStock|movimientos_stock)$'
+    metadata: { adr: '0013, 0016', ca: 'CA-5' }
+
+  - id: stock-solo-servicio-de-reservas-sql
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Solo el servicio de reservas (`packages/aplicacion/src/inventario/`) escribe en `existencias`, `reservas` y
+      `movimientos_stock` (ADR 0013).
+    paths:
+      include: ['**/*.ts', '**/*.tsx']
+      exclude: ['**/aplicacion/src/inventario/**']
+    pattern-regex: '(?i)\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"?(public"?\."?)?(existencias|reservas|movimientos_stock)\b'
+    metadata: { adr: '0013, 0016', ca: 'CA-5' }
+
+  - id: whatsapp-url-meta-fuera-de-envoltorio
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      La URL de la API de Meta/WhatsApp solo aparece en el adaptador de Meta; todo envío pasa por `enviarWhatsApp()` (ADR 0016).
+    paths:
+      include: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.mjs']
+      exclude:
+        - '**/packages/aplicacion/src/mensajeria/enviar-whatsapp.ts'
+        - '**/packages/integraciones/src/meta/**'
+    pattern-regex: '(?i)graph\.facebook\.com|graph\.instagram\.com|api\.whatsapp\.com|waba\.facebook'
+    metadata: { adr: '0016', ca: 'CA-5' }
+
+  - id: secretos-next-public
+    languages: [generic]
+    severity: ERROR
+    message: 'Nada secreto en variables `NEXT_PUBLIC_*`: llegan al navegador (ADR 0016).'
+    paths:
+      include: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.mjs', '**/.env*', '**/*.env', '**/*.yml', '**/*.yaml']
+      exclude: ['**/docs/**', '**/*.md']
+    pattern-regex: '(?i)NEXT_PUBLIC_\w*(SECRET|TOKEN|PASSWORD|PRIVATE|API_?KEY|SERVICE_ROLE)\w*'
+    metadata: { adr: '0016', ca: 'CA-5' }

@@ -1,0 +1,9 @@
+# Archivos que semgrep no revisa en el repositorio real.
+node_modules/
+dist/
+.next/
+.turbo/
+coverage/
+docs/
+# Ejemplos que violan reglas a propósito (CA-5): los revisa solo la prueba de packages/config.
+packages/config/semgrep/ejemplos/

@@ -1,0 +1,29 @@
+{
+  "name": "@regalos/marketplace",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3002",
+    "build": "next build",
+    "start": "next start -p 3002",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@regalos/contracts": "workspace:*",
+    "@regalos/ui": "workspace:*",
+    "@orpc/client": "1.16.7",
+    "@orpc/contract": "1.16.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2",
+    "@regalos/config": "workspace:*"
+  }
+}

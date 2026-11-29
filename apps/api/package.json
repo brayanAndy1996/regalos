@@ -1,0 +1,48 @@
+{
+  "name": "@regalos/api",
+  "version": "0.0.0",
+  "description": "",
+  "author": "",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "build": "nest build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "dev": "nest start --watch",
+    "start": "node dist/main.js",
+    "eco": "node dist/eco.js"
+  },
+  "dependencies": {
+    "@nestjs/common": "12.6.3",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/platform-express": "12.6.3",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "4.6.7",
+    "@orpc/contract": "1.16.7",
+    "@orpc/server": "1.16.7",
+    "@orpc/client": "1.16.7",
+    "@orpc/openapi": "1.16.7",
+    "@orpc/nest": "1.16.7",
+    "@orpc/zod": "1.16.7",
+    "@regalos/aplicacion": "workspace:*",
+    "@regalos/contracts": "workspace:*",
+    "@regalos/db": "workspace:*",
+    "@regalos/integraciones": "workspace:*",
+    "@regalos/config": "workspace:*",
+    "pg-boss": "12.40.0"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "12.0.15",
+    "@nestjs/schematics": "12.0.17",
+    "@nestjs/testing": "12.6.3",
+    "@types/express": "5.0.6",
+    "@types/node": "22.20.7",
+    "@types/supertest": "7.2.1",
+    "supertest": "7.3.2",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

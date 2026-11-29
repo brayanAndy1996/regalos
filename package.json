@@ -1,0 +1,28 @@
+{
+  "name": "regalos",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12.0",
+    "pnpm": ">=10"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "node packages/config/bin/lint.mjs",
+    "reglas": "node packages/config/bin/reglas.mjs",
+    "test": "turbo run test",
+    "dev": "turbo run dev",
+    "dev:docker": "docker compose -f infra/compose.dev.yml up --build",
+    "dev:docker:bajar": "docker compose -f infra/compose.dev.yml down",
+    "dev:docker:limpiar": "docker compose -f infra/compose.dev.yml down -v",
+    "gen": "turbo gen",
+    "test:hooks": "node --test .claude/hooks/test/limites-rol.test.mjs"
+  },
+  "devDependencies": {
+    "turbo": "2.11.13",
+    "typescript": "6.0.3",
+    "@turbo/gen": "2.11.13",
+    "@types/node": "22.20.7"
+  }
+}

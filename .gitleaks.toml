@@ -1,0 +1,15 @@
+# gitleaks: reglas por defecto más una lista de permitidos mínima. Se corre en pre-commit y en CI 1 (ADR 0016).
+title = "regalos"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Archivos sin secretos reales"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)\.next/''',
+  '''(^|/)dist/''',
+  '''(^|/)\.turbo/''',
+  '''pnpm-lock\.yaml$''',
+]

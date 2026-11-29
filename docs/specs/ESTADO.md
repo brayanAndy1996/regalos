@@ -1,0 +1,33 @@
+# Estado de las specs
+
+Una línea por spec; el detalle va en su `cierre.md`. Estados: borrador → aprobada → en curso → verificada → hecha (o bloqueada).
+
+| Spec | Nivel | Estado | Tarea actual | Nota (≤ 200 caracteres) |
+| --- | --- | --- | --- | --- |
+| 001-montaje-fabrica | D | hecha | — | Fusionada a main por el PR #1. CA-9 (prueba del usuario en Windows) pendiente de confirmar |
+| 002-bash-por-rol | D | pendiente | — | H-3: Bash por rol y check de CI de rutas; antes de la primera A |
+| 003-config-y-logger | A | pendiente | — | Primera A: estrena ocultos y mutation; vacía parte de H-6 |
+| 004-aislamiento-tiendas | A | pendiente | — | Envoltorios y RLS; borra el bloque de exenciones de H-6 |
+| 005-acceso-y-sesiones | A | pendiente | — | — |
+| 006-dinero-y-envio | A | pendiente | — | Puede ir en paralelo con 004–005 |
+| 007-tiendas-y-terminos | C | pendiente | — | Inicia el seed; hito H1 |
+| 008-config-plataforma | C | pendiente | — | — |
+| 009-catalogo | C | pendiente | — | — |
+| 010-inventario-y-reservas | A | pendiente | — | — |
+| 011-panel-catalogo | D | pendiente | — | Hito H2 |
+| 012-motor-promos-combos | A | pendiente | — | — |
+| 013-combos-y-promos-tienda | C | pendiente | — | — |
+| 014-ventas-en-local | B | pendiente | — | Hito H3 |
+| 015-catalogo-publico | A | pendiente | — | — |
+| 016-marketplace-catalogo | D | pendiente | — | Hito H4 |
+| 017-pedido-multitienda | A | pendiente | — | — |
+| 018-pagos | A | pendiente | — | — |
+| 019-seguimiento-publico | A | pendiente | — | — |
+| 020-marketplace-checkout | D | pendiente | — | Hito H5 |
+| 021-subpedidos-tienda | A | pendiente | — | — |
+| 022-panel-pedidos-tienda | D | pendiente | — | — |
+| 023-entregas | A | pendiente | — | — |
+| 024-panel-delivery | D | pendiente | — | Hito H6 |
+| 025-liquidacion | A | pendiente | — | Hito H7 |
+| 026-datos-personales | A | pendiente | — | Condición para abrir la compra al público |
+| 027-despliegue-vps | A | pendiente | — | Requiere acción del usuario: VPS, dominio .pe y Cloudflare; piloto |

@@ -1,0 +1,25 @@
+{
+  "name": "@regalos/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "dev": "tsc -p tsconfig.json --watch",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "pg-boss": "12.40.0",
+    "@regalos/aplicacion": "workspace:*",
+    "@regalos/db": "workspace:*",
+    "@regalos/contracts": "workspace:*",
+    "@regalos/config": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

@@ -18,10 +18,22 @@ Decisiones y ideas tomadas antes del paso 0.1. Son la entrada del descubrimiento
 - Bot de reglas primero (catálogo, precios, stock, estado del pedido, «hablar con una persona»), no de IA. Revisar la política de Meta sobre bots de IA en 0.3.
 - Pendiente para 0.1: ¿el bot usa el número del delivery, el de cada tienda, o ambos según el plan?
 
+## Plan de esta conversación (2026-11-29)
+
+Aquí se completa la **Fase 0** (pasos 0.1 a 0.5, con sus 3 puertas humanas). Desde la spec 002, cada spec se desarrolla en una conversación nueva con el prompt del Anexo C de la metodología.
+
 ## Stack tentativo (se formaliza en 0.3)
 
 - Next.js (panel de tienda como PWA y marketplace), API en NestJS, PostgreSQL con Prisma, cola de trabajos con BullMQ y Redis.
 - App del repartidor en React Native con Expo, primero solo Android. Sin app para clientes ni para tiendas.
+- **Docker** (2026-11-29): desarrollo con docker compose (Postgres, Redis, api, worker, panel, marketplace) y despliegue en contenedores.
+- **Estructura de carpetas** (2026-11-29, aprobada como propuesta): monorepo pnpm + Turborepo con `apps/{api,worker,panel,marketplace,repartidor}`, `packages/{contracts,dominio,db,integraciones,ui,config}`, `tests/{e2e,e2e-movil,aislamiento}`, `infra/`, `docs/`, `.claude/`. Se formaliza en 0.3.
+
+## Flujo de ramas (2026-11-29)
+
+- `main` es la rama de producción. Nadie hace push directo a `main`.
+- Cada conversación trabaja en su propia rama y entra a `main` solo por pull request con el CI en verde.
+- Para las specs, la rama es `spec/NNN-nombre`, como indica la metodología.
 
 ## Precios de referencia de Meta (noviembre 2026, Perú, fuentes de terceros)
 
