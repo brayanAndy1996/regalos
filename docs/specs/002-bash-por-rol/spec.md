@@ -1,5 +1,5 @@
 # 002 · Bash por rol
-Nivel: D · Estado: borrador · Requerimientos: H-3 · ADR: nuevo 0017 (aislamiento de roles), se redacta en el plan
+Nivel: D · Estado: aprobada · Requerimientos: H-3 · ADR: nuevo 0017 (aislamiento de roles), se redacta en el plan
 
 ## Objetivo
 
@@ -57,7 +57,7 @@ Ninguno.
 
 ## Preguntas abiertas
 
-1. **Rol `orquestador` en la tabla** (solo para el check; cubre `ESTADO.md`, `HALLAZGOS.md` y `tasks.md`): (a) **recomendada**: confirmarlo así · (b) que esos archivos los commitee devops.
+Ninguna.
 
 ## Decisiones del usuario
 
@@ -65,3 +65,4 @@ Ninguno.
 - 2026-11-29: `Rol: usuario` omite el control de rutas; el job lo lista en su resumen.
 - 2026-11-29: `disallowedTools: PowerShell` en los 7 roles; Git Bash como requisito en el README.
 - 2026-11-29: para todo rol salvo tester, se bloquean en Bash y Grep las búsquedas sin ruta o con una ruta ancestro de `docs/specs/*/holdout/`.
+- 2026-11-29: aprobada la spec; rol `orquestador` en la tabla (ESTADO.md, HALLAZGOS.md, tasks.md).
