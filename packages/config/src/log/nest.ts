@@ -21,6 +21,15 @@ const NIVELES: Record<MetodoNest, keyof Logger> = {
   fatal: 'error',
 };
 
+// `instanceof` sobre un Proxy hostil lanza; el adaptador nunca lanza (A-2).
+function esError(p: unknown): boolean {
+  try {
+    return p instanceof Error;
+  } catch {
+    return false;
+  }
+}
+
 // Compatible por estructura con LoggerService de Nest; el mensaje se descarta siempre.
 export function crearLoggerNest(log: Logger): LoggerNest {
   const emitir =
@@ -29,7 +38,7 @@ export function crearLoggerNest(log: Logger): LoggerNest {
       const campos: Record<string, unknown> = {};
       const contexto = opcionales.findLast(esContexto);
       if (contexto !== undefined) campos.contexto = contexto;
-      const error = [mensaje, ...opcionales].find((p) => p instanceof Error);
+      const error = [mensaje, ...opcionales].find(esError);
       if (error !== undefined) campos.error = error;
       log[NIVELES[metodo]](`nest.${metodo}`, campos);
     };

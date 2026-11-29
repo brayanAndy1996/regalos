@@ -49,10 +49,15 @@ export function crearLogger(opciones: OpcionesLogger): Logger {
   const emitir =
     (nivel: Nivel) =>
     (evento: string, campos?: Record<string, unknown>): void => {
-      const { permitidos, descartados } = filtrarCampos(campos);
-      const linea: Record<string, unknown> = { evento: normalizarEvento(evento), ...permitidos };
-      if (descartados > 0) linea.descartados = descartados;
-      base[nivel](linea);
+      // El logger nunca lanza (A-2): filtrarCampos no lanza y un fallo al escribir se ignora.
+      try {
+        const { permitidos, descartados } = filtrarCampos(campos);
+        const linea: Record<string, unknown> = { evento: normalizarEvento(evento), ...permitidos };
+        if (descartados > 0) linea.descartados = descartados;
+        base[nivel](linea);
+      } catch {
+        // Sin salida posible: lanzar aquí dejaría que Node imprima la excepción cruda.
+      }
     };
 
   return { debug: emitir('debug'), info: emitir('info'), warn: emitir('warn'), error: emitir('error') };
