@@ -34,8 +34,8 @@ El ADR 0016 fijó que solo `packages/config` lee variables de entorno y que el l
 **Log**
 
 - Logger único sobre pino, servido por `@regalos/config`. Línea JSON con `nivel`, `hora` (UTC), `servicio`, `evento` y solo los campos permitidos: `*Id` (UUID), `duracionMs`, `codigoHttp`, `puerto`, `senal`, `contexto`, `variables`, `error`. Cada uno tiene su validación; lo que no cumple se descarta y suma a `descartados`.
-- `evento` con forma `a.b_c`; si no la cumple sale `evento.invalido`. Ningún valor puede contener saltos de línea.
-- Errores: `{ tipo, codigo }`. Nunca `message`, pila, `detail`, `cause` ni otras propiedades.
+- `evento` con forma `a.b_c` (`^[a-z_]+(\.[a-z_]+)*$`, sin dígitos para que no cuele un celular); si no la cumple sale `evento.invalido`. Ningún valor puede contener saltos de línea.
+- Errores: `{ tipo, codigo }`. El `codigo` solo pasa si es SQLSTATE (`^[0-9A-Z]{5}$`) o código de Node (`^E[A-Z_]+$`); otro valor sale como `desconocido`. Nunca `message`, pila, `detail`, `cause` ni otras propiedades.
 - Nest escribe por un adaptador del mismo logger (`nest.<nivel>` con `contexto`; descarta el mensaje). API y worker instalan handlers de `unhandledRejection` y `uncaughtException` que registran `proceso.error_no_controlado` y salen con 1.
 - Un evento que necesite un campo nuevo lo agrega a la lista, con su validación y su prueba, en la spec que lo necesite y con revisión del arquitecto.
 
