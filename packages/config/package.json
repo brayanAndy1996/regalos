@@ -20,7 +20,7 @@
     "./tsconfig.nest.json": "./tsconfig.nest.json"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
     "cobertura": "vitest run --coverage",
