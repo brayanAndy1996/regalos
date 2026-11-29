@@ -1,0 +1,13 @@
+{
+  "name": "@regalos/tests-e2e-movil",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "echo 'lint: reglas en T5'",
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
+  }
+}

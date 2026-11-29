@@ -1,0 +1,8 @@
+import { describe, it, expect } from 'vitest';
+import { ejecutar{{ pascalCase nombre }} } from './caso-de-uso.js';
+
+describe('{{ nombre }}', () => {
+  it('existe el caso de uso', () => {
+    expect(ejecutar{{ pascalCase nombre }}).toBeTypeOf('function');
+  });
+});
