@@ -15,9 +15,9 @@
 | T7 | arquitecto | Sonnet · medium | — | — | — | T1–T6 | hecha |
 | T8 | devops | Haiku · medium | T1–T7 | — | — | T10 | hecha |
 | T9 | devops | Haiku · medium | T8 | — | — | T10 | hecha |
-| T10 | backend | Haiku · low | T1, T5 (sesión nueva) | — | — | T8, T9 | pendiente |
-| T11 | tester | Sonnet · medium | T8, T9, T10 | — | — | — | pendiente |
-| T12 | devops | Haiku · medium | T11 | — | — | — | pendiente |
+| T10 | backend | Haiku · low | T1, T5 (sesión nueva) | — | — | T8, T9 | hecha |
+| T11 | tester | Sonnet · medium | T8, T9, T10 | — | — | — | hecha |
+| T12 | devops | Haiku · medium | T11 | — | — | — | hecha |
 
 ### T1 · Pruebas del hook y canario
 Contexto: `docs/specs/002-bash-por-rol/spec.md` (CA-1 a CA-4, CA-6), `plan.md` §Contratos (Hook), `.claude/hooks/test/limites-rol.test.mjs`
