@@ -1,6 +1,6 @@
 # 01 · Definiciones base
 
-Estado: borrador para la puerta humana 1 · Fecha: 2026-11-29
+Estado: **aprobado** (puerta humana 1, 2026-11-29)
 
 ## Problema
 

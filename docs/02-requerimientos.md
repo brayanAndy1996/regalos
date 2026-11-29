@@ -1,6 +1,6 @@
 # 02 · Requerimientos
 
-Estado: borrador para la puerta humana 1 · Fecha: 2026-11-29 · Términos según `01-definiciones-base.md`.
+Estado: **aprobado** (puerta humana 1, 2026-11-29) · Términos según `01-definiciones-base.md`.
 
 ## Requerimientos funcionales
 
@@ -140,9 +140,18 @@ Zonas: Huánuco centro S/ 5.00 · Amarilis S/ 7.00 · Pillco Marca S/ 8.00 · Re
 | CO-09 | Aislamiento | Usuario de T2 consulta un producto de T1 por su identificador | Respuesta «no encontrado»; no revela que existe |
 | CO-10 | Pedido de dos tiendas | Ramo (T1) + oso 1 m (T2), zona centro | 2 subpedidos · envío S/ 5.00 + S/ 3.00 = S/ 8.00 · total S/ 188.00 · comisión T1 S/ 6.00 · comisión T2 S/ 12.00 · T1 recibe S/ 54.00 · T2 recibe S/ 108.00 |
 
-## Preguntas abiertas para la puerta humana 1
+## Decisiones del usuario
 
-1. **¿A quién paga el cliente?** Recomendado: siempre al delivery (tu Yape o Plin, o el repartidor), y tú liquidas a cada tienda. La alternativa es que pague directo a cada tienda, pero así cobrar tu comisión es más difícil.
-2. **¿Cada cuánto liquidas a las tiendas?** Recomendado: semanal.
-3. **¿Qué pasa si la tienda rechaza su subpedido en un pedido de dos tiendas?** Recomendado: el resto del pedido sigue, se recalcula el envío y se devuelve la diferencia al cliente.
-4. **¿El repartidor debe tomar una foto de la entrega como prueba?** Recomendado: opcional en el MVP; obligatoria en la app nativa.
+- 2026-11-29: MVP = panel de tienda + marketplace con pedidos + panel de delivery; bot, Meta, app nativa, plan pago y pasarela quedan fuera.
+- 2026-11-29: el cliente compra como invitado.
+- 2026-11-29: VPS con Docker Compose, US$ 10–25 al mes.
+- 2026-11-29: pagos con Yape o Plin (captura confirmada a mano) y contra entrega.
+- 2026-11-29: comisión del 10 % sobre productos después de descuentos; el envío es íntegro para el delivery.
+- 2026-11-29: pedidos multitienda permitidos, con recargo por tienda adicional.
+- 2026-11-29: reserva de 30 minutos para Yape o Plin; con contra entrega dura hasta que la tienda confirma.
+- 2026-11-29: promociones no acumulables salvo marca explícita; se aplica la mejor para el cliente.
+- 2026-11-29: plan gratis con 1 dueño + 1 vendedor por tienda; roles de plataforma: administrador, operador de delivery y repartidor.
+- 2026-11-29: **RF-083** el cliente siempre paga al delivery (Yape o Plin del delivery, o al repartidor); el delivery liquida a cada tienda.
+- 2026-11-29: **RF-103** la liquidación a las tiendas es semanal.
+- 2026-11-29: **RF-074** si una tienda rechaza su subpedido, el resto del pedido sigue, el envío se recalcula y se devuelve la diferencia al cliente.
+- 2026-11-29: **RF-094** foto de entrega opcional en el MVP; obligatoria en la app nativa.
