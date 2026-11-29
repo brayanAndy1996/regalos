@@ -25,6 +25,7 @@ Lee `docs/specs/ESTADO.md` (una línea por spec). Prompt para retomar:
 - Nombres de dominio en español (`pedido`, `tienda`, `existencias`, `enviarWhatsApp`); lo técnico genérico puede ir en inglés (`handler`, `config`).
 - Términos según el glosario de `01-definiciones-base.md`; no inventar sinónimos.
 - `main` es producción: nadie hace push directo. Cada spec en `spec/NNN-nombre`, fusión solo por PR con CI 2 en verde.
+- Cuando el CI liviano de la rama de la spec está en verde, el orquestador abre el PR a `main` sin pedir permiso (mirando la plantilla de PR si existe y con la descripción en español); la fusión a `main` no está incluida: se confirma con el usuario cada vez, salvo que él indique lo contrario (decisión del 2026-11-29).
 - Migraciones compatibles con la versión anterior del código (expandir primero, contraer después).
 - Ningún código sin spec aprobada por el usuario. Los cambios a la fábrica también son specs (normalmente D).
 - Una conversación por spec. El orquestador no programa ni redacta specs: lanza roles.
