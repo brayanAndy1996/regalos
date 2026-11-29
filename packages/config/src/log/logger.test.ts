@@ -165,6 +165,13 @@ describe('crearLogger · CA-6', () => {
     expect(p.texto()).not.toContain(CELULAR);
   });
 
+  it('un evento con dígitos sale como evento.invalido: pedido.987654321 (P8)', () => {
+    const p = preparar();
+    p.log.info(`pedido.${CELULAR}`);
+    expect(p.una()).toEqual({ nivel: 'info', hora: HORA, servicio: 'api', evento: 'evento.invalido' });
+    expect(p.texto()).not.toContain(CELULAR);
+  });
+
   it('un *Id que no es UUID se descarta y se cuenta', () => {
     const p = preparar();
     p.log.info('pedido.creado', { pedidoId: CELULAR, tiendaId: UUID });
@@ -213,7 +220,7 @@ describe('crearLogger · CA-6', () => {
     sinSaltos(linea);
     expect(linea.evento).toBe('evento.invalido');
     expect(p.texto()).not.toContain('pago.aprobado');
-    expect(linea.error).toEqual({ tipo: 'Error' });
+    expect(linea.error).toEqual({ tipo: 'Error', codigo: 'desconocido' });
     expect(linea.descartados).toBe(5);
   });
 
@@ -238,6 +245,25 @@ describe('crearLogger · CA-7', () => {
     expect(p.texto()).not.toContain('duplicado');
     expect(p.texto()).not.toContain('stack');
     expect(p.texto()).not.toContain('logger.test');
+  });
+
+  it('un code con el celular sale como codigo "desconocido" y el celular no aparece (P8)', () => {
+    const p = preparar();
+    p.log.error('pedido.fallo', { error: Object.assign(new Error('x'), { code: CELULAR }) });
+    expect(p.una()).toEqual({
+      nivel: 'error',
+      hora: HORA,
+      servicio: 'api',
+      evento: 'pedido.fallo',
+      error: { tipo: 'Error', codigo: 'desconocido' },
+    });
+    expect(p.texto()).not.toContain(CELULAR);
+  });
+
+  it('un code de Node (ECONNRESET) pasa tal cual', () => {
+    const p = preparar();
+    p.log.error('db.conexion_perdida', { error: Object.assign(new Error('x'), { code: 'ECONNRESET' }) });
+    expect(p.una().error).toEqual({ tipo: 'Error', codigo: 'ECONNRESET' });
   });
 });
 

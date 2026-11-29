@@ -154,6 +154,13 @@ describe('filtrarCampos · error (pasa por serializarError, P2)', () => {
     expect(JSON.stringify(r.permitidos)).not.toContain(CELULAR);
   });
 
+  it('un code que no es SQLSTATE ni de Node sale como desconocido (P8)', () => {
+    const r = filtrarCampos({ error: Object.assign(new Error('x'), { code: CELULAR }) });
+    expect(r.permitidos).toEqual({ error: { tipo: 'Error', codigo: 'desconocido' } });
+    expect(r.descartados).toBe(0);
+    expect(JSON.stringify(r.permitidos)).not.toContain(CELULAR);
+  });
+
   it('un error sin code deja solo tipo', () => {
     const r = filtrarCampos({ error: new TypeError(DIRECCION) });
     expect(r.permitidos).toEqual({ error: { tipo: 'TypeError' } });
@@ -174,8 +181,8 @@ describe('filtrarCampos · no modifica la entrada', () => {
   });
 });
 
-describe('normalizarEvento (^[a-z0-9_]+(\\.[a-z0-9_]+)*$)', () => {
-  it.each(['pedido.creado', 'worker.listo', 'a', '1', 'proceso.error_no_controlado', 'nest.log', 'a1.b_2.c3'])(
+describe('normalizarEvento (^[a-z_]+(\\.[a-z_]+)*$, sin dígitos; P8)', () => {
+  it.each(['pedido.creado', 'worker.listo', 'a', '_', 'proceso.error_no_controlado', 'nest.log', 'prueba.eco.procesado', 'a.b_c.d'])(
     'deja %s tal cual',
     (evento) => {
       expect(normalizarEvento(evento)).toBe(evento);
@@ -196,6 +203,13 @@ describe('normalizarEvento (^[a-z0-9_]+(\\.[a-z0-9_]+)*$)', () => {
     `${DEDICATORIA}`,
     'pedido.creado\r',
     'pedídó.creado',
+    `pedido.${CELULAR}`,
+    `pedido_${CELULAR}`,
+    CELULAR,
+    `cliente.${CELULAR}.creado`,
+    '1',
+    'a1.b_2.c3',
+    'pedido.creado2',
   ])('convierte %j en evento.invalido', (evento) => {
     expect(normalizarEvento(evento)).toBe('evento.invalido');
   });

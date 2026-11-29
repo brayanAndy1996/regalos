@@ -20,7 +20,8 @@ const FALSA = '\n{"nivel":"error","evento":"pago.aprobado"}\n';
 const BASE = new Set(['nivel', 'hora', 'servicio', 'evento', 'descartados']);
 const PERMITIDOS = new Set(['duracionMs', 'codigoHttp', 'puerto', 'senal', 'contexto', 'variables', 'error']);
 const ES_ID = /^[a-z][A-Za-z0-9]*Id$/;
-const EVENTO = /^[a-z0-9_]+(\.[a-z0-9_]+)*$/;
+const EVENTO = /^[a-z_]+(\.[a-z_]+)*$/;
+const CODIGO = /^(?:[0-9A-Z]{5}|E[A-Z_]+)$/;
 
 // mulberry32: PRNG determinista.
 function prng(semilla: number): () => number {
@@ -47,7 +48,20 @@ function generador(semilla: number) {
     const Clase = elegir(clases);
     const e = new Clase(sensible());
     const extra: Record<string, unknown> = {};
-    if (r() < 0.6) extra.code = elegir(['23505', 'ECONNREFUSED', 'econn', 23505, sensible(), `X${FALSA}`]);
+    if (r() < 0.6)
+      extra.code = elegir([
+        '23505',
+        'P0001',
+        'ECONNREFUSED',
+        'ERR_INVALID_ARG_TYPE',
+        'econn',
+        'ERR_X1',
+        23505,
+        '987654321',
+        987654321,
+        sensible(),
+        `X${FALSA}`,
+      ]);
     if (r() < 0.5) extra.detail = sensible();
     if (r() < 0.3) extra.cause = new Error(sensible());
     if (r() < 0.3) extra.hint = sensible();
@@ -105,7 +119,11 @@ function generador(semilla: number) {
   };
 
   const evento = () =>
-    r() < 0.3 ? elegir(['pedido.creado', 'worker.listo', 'a.b_c.d1']) : r() < 0.5 ? sensible() : texto('abcAB09_. \n"-', 12);
+    r() < 0.3
+      ? elegir(['pedido.creado', 'worker.listo', 'a.b_c.d', 'pedido.987654321', 'a.b_c.d1'])
+      : r() < 0.5
+        ? sensible()
+        : texto('abcAB09_. \n"-', 12);
 
   return { r, entero, elegir, sensible, errorCon, valor, campos, evento };
 }
@@ -165,8 +183,13 @@ describe('propiedades · serializarError', () => {
       const r = serializarError(entrada);
       expect(Object.keys(r).every((k) => k === 'tipo' || k === 'codigo')).toBe(true);
       expect(r.tipo).toMatch(/^[A-Z][A-Za-z0-9]{0,63}$/);
-      if ('codigo' in r) expect(r.codigo).toMatch(/^[A-Z0-9_]{1,32}$/);
+      if ('codigo' in r) expect(r.codigo === 'desconocido' || CODIGO.test(String(r.codigo))).toBe(true);
       if (!(entrada instanceof Error)) expect(r.tipo).toBe('NoError');
+      else if (!('code' in entrada)) expect(r).not.toHaveProperty('codigo');
+      else {
+        const code: unknown = (entrada as Error & { code: unknown }).code;
+        expect(r.codigo).toBe(typeof code === 'string' && CODIGO.test(code) ? code : 'desconocido');
+      }
       sinMarcas(JSON.stringify(r));
     }
   });
@@ -206,6 +229,8 @@ describe('propiedades · logger', () => {
       sinMarcas(c.texto());
       expect(linea.hora).toBe(HORA);
       expect(linea.evento).toBe(EVENTO.test(evento) ? evento : 'evento.invalido');
+      const codigo = (linea.error as { codigo?: unknown } | undefined)?.codigo;
+      if (codigo !== undefined) expect(codigo === 'desconocido' || CODIGO.test(String(codigo))).toBe(true);
 
       const conservados = Object.keys(linea).filter((k) => !BASE.has(k));
       for (const k of conservados) expect(PERMITIDOS.has(k) || ES_ID.test(k)).toBe(true);

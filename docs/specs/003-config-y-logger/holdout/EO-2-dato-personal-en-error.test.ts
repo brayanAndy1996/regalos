@@ -73,11 +73,43 @@ describe('EO-2 · dato personal en un error', () => {
     }
   });
 
-  it('un code con datos o que no es texto válido no sale como codigo', () => {
-    for (const code of [`23505 ${CELULAR}`, DIRECCION, 23505, { valor: CELULAR }, 'X'.repeat(33), `${CELULAR}_`.padEnd(33, '9')]) {
+  it('un code con datos o que no es SQLSTATE ni de Node sale como codigo "desconocido" (P8)', () => {
+    const codes: unknown[] = [
+      CELULAR,
+      Number(CELULAR),
+      `E${CELULAR}`,
+      `ERR_${CELULAR}`,
+      CELULAR.slice(0, 5).padEnd(6, '9'),
+      `23505 ${CELULAR}`,
+      DIRECCION,
+      23505,
+      { valor: CELULAR },
+      'X'.repeat(33),
+      `${CELULAR}_`.padEnd(33, '9'),
+    ];
+    for (const code of codes) {
       const e = Object.assign(new Error(CELULAR), { code });
-      expect(serializarError(e)).toEqual({ tipo: 'Error' });
+      const s = serializarError(e);
+      expect(s).toEqual({ tipo: 'Error', codigo: 'desconocido' });
+      sinDatos(JSON.stringify(s));
     }
+  });
+
+  it('el celular como code no sale en la línea: codigo "desconocido" (P8)', () => {
+    const c = loggerCapturado();
+    c.log.error('pedido.fallo', { error: Object.assign(new Error(CELULAR), { code: CELULAR }) });
+    const [l] = c.lineas();
+    expect(l.error).toEqual({ tipo: 'Error', codigo: 'desconocido' });
+    sinDatos(c.texto());
+  });
+
+  it('SQLSTATE y códigos de Node pasan; sin code, codigo se omite', () => {
+    for (const code of ['23505', '40P01', 'ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN']) {
+      expect(serializarError(Object.assign(new Error(CELULAR), { code }))).toEqual({ tipo: 'Error', codigo: code });
+    }
+    const s = serializarError(new TypeError(CELULAR));
+    expect(s).toEqual({ tipo: 'TypeError' });
+    expect(s).not.toHaveProperty('codigo');
   });
 
   it('AggregateError y errores encadenados no sacan los errores internos', () => {

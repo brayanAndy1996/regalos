@@ -110,24 +110,56 @@ describe('serializarError · tipo', () => {
   });
 });
 
-describe('serializarError · codigo (^[A-Z0-9_]{1,32}$)', () => {
-  it.each(['23505', 'ECONNREFUSED', 'P0001', 'ERR_INVALID_ARG_TYPE', 'A'.repeat(32)])('acepta code %s', (code) => {
+describe('serializarError · codigo (SQLSTATE ^[0-9A-Z]{5}$ o Node ^E[A-Z_]+$; si no, desconocido; P8)', () => {
+  it.each([
+    ['SQLSTATE', '23505'],
+    ['SQLSTATE con letra', 'P0001'],
+    ['SQLSTATE solo letras', 'XXAAA'],
+    ['SQLSTATE que empieza con E', 'E1234'],
+    ['Node', 'ECONNRESET'],
+    ['Node', 'ECONNREFUSED'],
+    ['Node con guion bajo', 'EAI_AGAIN'],
+    ['Node largo', 'ERR_INVALID_ARG_TYPE'],
+    ['Node mínimo', 'EA'],
+  ])('deja pasar code %s %s', (_caso, code) => {
     expect(serializarError(Object.assign(new Error('x'), { code }))).toEqual({ tipo: 'Error', codigo: code });
   });
 
   it.each([
+    ['celular en texto', CELULAR],
+    ['celular en número', Number(CELULAR)],
     ['número', 23505],
     ['minúsculas', 'econnrefused'],
+    ['SQLSTATE en minúsculas', 'p0001'],
     ['vacío', ''],
-    ['33 caracteres', 'A'.repeat(33)],
+    ['4 caracteres', '2350'],
+    ['6 caracteres', '235050'],
+    ['solo E', 'E'],
+    ['Node con dígito', 'ERR_X1'],
+    ['Node con dígito al final', 'ECONN2'],
+    ['32 letras sin E', 'A'.repeat(32)],
     ['con salto de línea', '23505\n{"nivel":"error"}'],
+    ['Node con salto final', 'ECONNRESET\n'],
     ['con espacio', '23 505'],
     ['con guion', 'ERR-X'],
     ['con datos', `celular ${CELULAR}`],
     ['objeto', { valor: '23505' }],
-  ])('descarta code %s', (_caso, code) => {
+    ['booleano', true],
+  ])('code %s sale como codigo "desconocido"', (_caso, code) => {
     const r = serializarError(Object.assign(new Error('x'), { code }));
-    expect(r).toEqual({ tipo: 'Error' });
+    expect(r).toEqual({ tipo: 'Error', codigo: 'desconocido' });
+    sinFugas(r);
+  });
+
+  it('el celular de 9 dígitos como code no aparece en la salida (CA-7)', () => {
+    const r = serializarError(Object.assign(new Error(`celular ${CELULAR}`), { code: CELULAR }));
+    expect(r).toEqual({ tipo: 'Error', codigo: 'desconocido' });
+    expect(JSON.stringify(r)).not.toContain(CELULAR);
+  });
+
+  it('sin code, codigo se omite', () => {
+    const r = serializarError(new RangeError('x'));
+    expect(r).toEqual({ tipo: 'RangeError' });
     expect(r).not.toHaveProperty('codigo');
   });
 });

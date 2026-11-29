@@ -76,14 +76,14 @@ describe('EO-4 · línea falsa inyectada', () => {
     Object.defineProperty(SaltoFinal, 'name', { value: 'Error\n' });
     expect(serializarError(new SaltoFinal('x'))).toEqual({ tipo: 'Error' });
 
-    for (const code of [`23505\n${FALSA}`, '23505\n', '23505","evento":"pago.falso']) {
-      expect(serializarError(Object.assign(new Error('x'), { code }))).toEqual({ tipo: 'Error' });
+    for (const code of [`23505\n${FALSA}`, '23505\n', '23505","evento":"pago.falso', 'ECONNRESET\n', `ECONNRESET ${FALSA}`]) {
+      expect(serializarError(Object.assign(new Error('x'), { code }))).toEqual({ tipo: 'Error', codigo: 'desconocido' });
     }
 
     const c = loggerCapturado();
     c.log.error('pedido.fallo', { error: Object.assign(new Rara(FALSA), { code: `23505\n${FALSA}` }) });
     expect(c.escrituras).toHaveLength(1);
-    expect(c.lineas()[0].error).toEqual({ tipo: 'Error' });
+    expect(c.lineas()[0].error).toEqual({ tipo: 'Error', codigo: 'desconocido' });
     for (const m of MARCAS) expect(c.texto()).not.toContain(m);
   });
 

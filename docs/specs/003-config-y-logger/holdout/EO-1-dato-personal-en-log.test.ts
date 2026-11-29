@@ -80,6 +80,12 @@ describe('EO-1 · dato personal en un log', () => {
       `pedido.creado ${CELULAR}`,
       `pedido.creado.${DIRECCION}`,
       `Pedido.${CELULAR}`,
+      // P8: sin dígitos en evento, aunque el resto tenga forma válida.
+      `pedido.${CELULAR}`,
+      `pedido_${CELULAR}`,
+      CELULAR,
+      `cliente.${CELULAR}.creado`,
+      `pedido.creado.${CELULAR.slice(0, 3)}_${CELULAR.slice(3)}`,
     ];
     for (const e of eventos) c.log.warn(e);
     const ls = c.lineas();
