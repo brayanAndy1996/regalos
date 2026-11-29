@@ -46,10 +46,10 @@ function conStderr(fn: () => void): string {
   const espia = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
   try {
     fn();
+    return espia.mock.calls.map((llamada) => String(llamada[0])).join('');
   } finally {
     espia.mockRestore();
   }
-  return espia.mock.calls.map((llamada) => String(llamada[0])).join('');
 }
 
 afterEach(() => {
