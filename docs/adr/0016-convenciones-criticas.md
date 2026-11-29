@@ -1,6 +1,6 @@
 # ADR 0016 · Convenciones críticas: dinero, tiempo, secretos y envoltorios únicos
 
-- Estado: **propuesto** (puerta humana 2)
+- Estado: **aceptado** (puerta humana 2, 2026-11-29)
 - Fecha: 2026-11-29 · Paso: 0.3
 
 ## Contexto

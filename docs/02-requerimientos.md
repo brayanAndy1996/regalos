@@ -111,6 +111,7 @@ Estado: **aprobado** (puerta humana 1, 2026-11-29) · Términos según `01-defin
 - **RNF-10 Integraciones**: todas detrás de puertos con simulador; la app arranca sin credenciales externas.
 - **RNF-11 Idioma**: interfaz en español (Perú), formato de moneda `S/ 0.00`.
 - **RNF-12 Seguridad**: secretos fuera del código, contraseñas con hash robusto, sesiones que se pueden revocar.
+- **RNF-13 Desarrollo local** (2026-11-29): todo el sistema se levanta en la PC del usuario (Windows con WSL2, macOS o Linux) con Docker Desktop y un solo comando, con datos de prueba (los de los casos de oro) y sin credenciales externas.
 
 ## Casos de oro
 

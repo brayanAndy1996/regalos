@@ -1,6 +1,6 @@
 # ADR 0012 · Colas de trabajos: pg-boss sobre PostgreSQL
 
-- Estado: **propuesto** (puerta humana 2)
+- Estado: **aceptado** (puerta humana 2, 2026-11-29)
 - Fecha: 2026-11-29 · Paso: 0.3
 
 ## Contexto

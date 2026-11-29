@@ -1,6 +1,6 @@
 # 03 · Arquitectura
 
-Estado: **en revisión (puerta humana 2)** · Requerimientos: `02-requerimientos.md`
+Estado: **aprobado** (puerta humana 2, 2026-11-29; P9 pendiente de confirmar) · Requerimientos: `02-requerimientos.md`
 
 ## Riesgo del dominio (paso 0.2)
 
@@ -441,3 +441,10 @@ La opción **(a)** es la recomendada en todas.
 | --- | --- | --- |
 | P12 | ¿Qué VPS contratamos? | **(a)** 4 GB en un proveedor económico (≈ US$ 6–12; servidores en EE. UU. o Europa) · (b) 4 GB en un proveedor con servidores en Sudamérica (≈ US$ 20–24; responde algo más rápido) |
 | P13 | ¿Qué dominio usamos? | **(a)** Comprar uno `.pe` (≈ US$ 30–50 al año) · (b) Comprar uno `.com` (≈ US$ 12–15 al año) · (c) Ya tengo uno |
+
+### Decisiones del usuario (puerta humana 2)
+
+- 2026-11-29: P1 a (base compartida con RLS) · P2 a (NestJS) · P3 a (`packages/aplicacion`) · P4 a (sesiones propias) · P5 a (Cloudflare R2) · P6 a (Drizzle, pg-boss, zod + oRPC, Caddy + Actions + GHCR, estrategia de stock del ADR 0013).
+- 2026-11-29: P7 a (subir la captura pausa el vencimiento: «pago en revisión») · P8 a (celular + contraseña) · P10 a (capturas 90 días) · P11 a (sin ambiente de pruebas permanente) · P12 a (VPS económico de 4 GB) · P13 a (dominio `.pe`).
+- 2026-11-29: **P9 sin respuesta**: se asume (a) un solo `apps/panel` con secciones por rol, que coincide con la estructura aprobada. Pendiente de confirmar.
+- 2026-11-29: **Desarrollo en la PC local**: el proyecto debe levantarse en la computadora del usuario (Windows con WSL2, macOS o Linux) con Docker Desktop y un solo comando, sin credenciales externas. Queda como RNF-13 y como criterio de la spec 001.

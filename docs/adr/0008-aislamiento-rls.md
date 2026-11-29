@@ -1,6 +1,6 @@
 # ADR 0008 · Aislamiento entre tiendas: base compartida con `tienda_id` y seguridad por filas (RLS)
 
-- Estado: **propuesto** (puerta humana 2)
+- Estado: **aceptado** (puerta humana 2, 2026-11-29)
 - Fecha: 2026-11-29 · Paso: 0.3
 
 ## Contexto
