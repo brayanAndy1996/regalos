@@ -4,7 +4,7 @@ Fecha: 2026-11-29. Rama `claude/vibrant-albattani-w17iup`. Verificado por el rol
 
 | CA | Cómo se verificó | Resultado | Evidencia |
 | --- | --- | --- | --- |
-| CA-1 | Clon limpio + `pnpm install` + `docker compose -f infra/compose.dev.yml up --build -d` | ❌ falla en clon limpio (H-1); ✅ con la carpeta aplicada a mano | `marketplace/public` no existe en el clon; 34 s tras crearla |
+| CA-1 | Clon limpio + `pnpm install` + `docker compose -f infra/compose.dev.yml up --build -d` | ✅ tras corregir H-1 (re-verificado por el orquestador) | Clon limpio sin `.env`: 54 s hasta API, panel y marketplace sanos |
 | CA-2 | Sin `.env` en el clon; búsqueda de URLs/clientes de Meta | ✅ | Arrancó sin `.env`; Meta solo aparece en ejemplos de reglas |
 | CA-3 | `node dist/eco.js` en el contenedor api; logs del worker; tabla `pgboss.job` | ✅ | 1 procesado, 1 `completed`; `--fallar` no encola |
 | CA-4 | `packages/contracts/test/contrato.tipos.test.ts` vía `pnpm --filter @regalos/contracts test` | ✅ | Pasa; falla con TS2339 al quitar `@ts-expect-error` |
@@ -16,7 +16,7 @@ Fecha: 2026-11-29. Rama `claude/vibrant-albattani-w17iup`. Verificado por el rol
 
 ## Hallazgos
 
-- **H-1 (alta, CA-1)**: en un clon limpio `docker compose up --build` falla en el destino `marketplace`: `"/app/apps/marketplace/public": not found`. Causa: `apps/marketplace/public/` existe solo como carpeta vacía en el árbol de trabajo y git no rastrea carpetas vacías; el `Dockerfile` hace `COPY .../apps/${APP}/public`. `apps/panel/public` sí está rastreada (tiene los iconos). Arreglo sugerido (no aplicado, es código de producción): añadir `apps/marketplace/public/.gitkeep`, o quitar/condicionar ese `COPY` para marketplace.
+- **H-1 (alta, CA-1)**: en un clon limpio `docker compose up --build` falla en el destino `marketplace`: `"/app/apps/marketplace/public": not found`. Causa: `apps/marketplace/public/` existe solo como carpeta vacía en el árbol de trabajo y git no rastrea carpetas vacías; el `Dockerfile` hace `COPY .../apps/${APP}/public`. `apps/panel/public` sí está rastreada (tiene los iconos). Corregido con `apps/marketplace/public/.gitkeep` y re-verificado en clon limpio.
 - **H-2 (baja, CA-4)**: se añadió una prueba y se tocó la configuración del paquete (ver «Archivos»), porque `tsc -p tsconfig.json` solo incluye `src` y `vitest` no comprueba `@ts-expect-error`.
 - Particularidad del entorno: no hizo falta el override `ov.yml` (el build no tuvo error de TLS). El tiempo de CA-1 se midió con capas de Docker en caché; un primer build sin caché no se midió y puede tardar más, aunque el resultado de 34 s deja mucho margen frente a los 5 minutos.
 
@@ -36,6 +36,8 @@ $ curl localhost:3002 | grep "Sistema en línea"  -> Sistema en línea
 Tiempo desde `up --build` hasta los tres OK: 34 s (con capas en caché)
 $ docker compose ... down -v ; rm -rf clon   -> contenedores y volumen eliminados
 ```
+
+**Re-verificación tras H-1** (orquestador, 2026-11-29): se agregó `apps/marketplace/public/.gitkeep`; nuevo clon limpio de la rama, sin `.env`, `docker compose -f infra/compose.dev.yml up --build -d` → exit 0; a los 54 s `/api/salud` = `{"estado":"ok","base":"ok"}` y panel y marketplace muestran «Sistema en línea». ✅
 
 ### CA-2
 ```text

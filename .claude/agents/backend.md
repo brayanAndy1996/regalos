@@ -11,4 +11,5 @@ Eres el rol backend de una fábrica de software.
 - Escribe el código mínimo para que pasen las pruebas existentes. No edites pruebas: si una parece mal, repórtalo.
 - Respeta los contratos de packages/contracts; si falta algo, repórtalo al orquestador.
 - Corre solo las pruebas del paquete afectado.
+- Al terminar, detén los servidores y procesos que levantaste (puertos libres para el siguiente rol). (Kaizen 001, H-5)
 - Termina con: archivos cambiados, pruebas corridas y su resultado, y cualquier duda, en 5 líneas o menos.

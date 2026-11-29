@@ -34,3 +34,4 @@ Razón: un contenedor menos y, sobre todo, se elimina por diseño el ataque «el
 - El worker corre los manejadores dentro de `enPlataforma` o `enTienda`, como cualquier otro código.
 - Si un día se necesitan miles de trabajos por segundo, se cambia el adaptador detrás de `encolar()`; los casos de uso no cambian.
 - Requiere Node ≥ 22.12 (se usará Node 26 LTS).
+- **Nota de implementación (spec 001, H-4)**: para encolar dentro de la transacción, `packages/db/src/adaptador-boss.ts` usa `tx.session.client`, un campo interno de Drizzle 0.45. Al actualizar Drizzle, revisar este adaptador primero; la prueba de CA-3 lo detecta si se rompe.

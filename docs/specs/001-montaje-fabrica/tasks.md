@@ -2,16 +2,16 @@
 
 | ID | Rol | Modelo · esfuerzo | Depende de | TDD | ADV | ∥ | Estado |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T1 | devops | Sonnet · medium | — | — | — | — | pendiente |
-| T2 | backend | Sonnet · medium | T1 | — | — | ∥ T3 | pendiente |
-| T3 | frontend | Sonnet · medium | T1 | — | — | ∥ T2 | pendiente |
-| T4 | devops | Sonnet · medium | T2, T3 | — | — | — | pendiente |
-| T5 | devops | Sonnet · medium | T1 | — | — | ∥ T2, T3 | pendiente |
-| T6 | devops | Sonnet · medium | T1 | — | — | ∥ T2, T3 | pendiente |
-| T7 | devops | Sonnet · medium | T4, T5, T6 | — | — | — | pendiente |
-| T8 | arquitecto | Opus · high | T1 | — | — | ∥ | pendiente |
-| T9 | tester | Sonnet · medium | T7, T8 | — | — | — | pendiente |
-| T10 | devops | Haiku · medium | T9 | — | — | — | pendiente |
+| T1 | devops | Sonnet · medium | — | — | — | — | hecha |
+| T2 | backend | Sonnet · medium | T1 | — | — | ∥ T3 | hecha |
+| T3 | frontend | Sonnet · medium | T1 | — | — | ∥ T2 | hecha |
+| T4 | devops | Sonnet · medium | T2, T3 | — | — | — | hecha |
+| T5 | devops | Sonnet · medium | T1 | — | — | ∥ T2, T3 | hecha |
+| T6 | devops | Sonnet · medium | T1 | — | — | ∥ T2, T3 | hecha |
+| T7 | devops | Sonnet · medium | T4, T5, T6 | — | — | — | hecha |
+| T8 | arquitecto | Opus · high | T1 | — | — | ∥ | hecha |
+| T9 | tester | Sonnet · medium | T7, T8 | — | — | — | hecha |
+| T10 | devops | Haiku · medium | T9 | — | — | — | hecha |
 
 Todas las tareas de devops usan Sonnet porque diseñan CI, Docker y hooks (regla de la metodología). Solo el cierre es mecánico y va con Haiku.
 
