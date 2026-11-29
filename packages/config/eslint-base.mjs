@@ -52,7 +52,7 @@ export default tseslint.config(
   {
     // Las pruebas de las reglas contienen código que viola reglas, como texto; los archivos .mjs de configuración corren en Node.
     // Herramientas y configuración (no son código de aplicación): pueden leer el entorno y escribir en consola.
-    files: ['**/*.config.{js,mjs,cjs,ts}', '.claude/**', 'packages/config/eslint-*.mjs', 'packages/config/eslint-plugin-regalos/**', 'packages/config/test/**'],
+    files: ['**/*.config.{js,mjs,cjs,ts}', '.claude/**', 'packages/config/eslint-*.mjs', 'packages/config/bin/**', 'packages/config/eslint-plugin-regalos/**', 'packages/config/test/**'],
     rules: { 'no-console': 'off', 'regalos/sin-process-env': 'off' },
   },
 );
