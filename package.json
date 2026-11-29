@@ -17,7 +17,7 @@
     "dev:docker:bajar": "docker compose -f infra/compose.dev.yml down",
     "dev:docker:limpiar": "docker compose -f infra/compose.dev.yml down -v",
     "gen": "turbo gen",
-    "test:hooks": "node --test .claude/hooks/test/limites-rol.test.mjs"
+    "test:hooks": "node --test \".claude/hooks/test/*.test.mjs\" \"scripts/test/*.test.mjs\""
   },
   "devDependencies": {
     "turbo": "2.11.13",
