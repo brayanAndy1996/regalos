@@ -6,13 +6,13 @@
 
 | ID | Rol | Modelo · esfuerzo | Depende de | TDD | ADV | ∥ | Estado |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T1 | tester | Sonnet · medium | — | sí | — | T2, T3, T4, T7 | pendiente |
-| T2 | tester | Sonnet · medium | — | sí | — | T1, T3, T4, T7 | pendiente |
-| T3 | devops | Haiku · medium | — | — | — | T1, T2, T4, T7 | pendiente |
-| T4 | arquitecto | Sonnet · medium | — | — | — | T1, T2, T3, T7 | pendiente |
-| T5 | arquitecto | Sonnet · medium | T1 | sí | — | T2, T3, T7 | pendiente |
-| T6 | devops | Sonnet · medium | T2, T3, T5 | sí | — | T7 | pendiente |
-| T7 | arquitecto | Sonnet · medium | — | — | — | T1–T6 | pendiente |
+| T1 | tester | Sonnet · medium | — | sí | — | T2, T3, T4, T7 | hecha |
+| T2 | tester | Sonnet · medium | — | sí | — | T1, T3, T4, T7 | hecha |
+| T3 | devops | Haiku · medium | — | — | — | T1, T2, T4, T7 | hecha |
+| T4 | arquitecto | Sonnet · medium | — | — | — | T1, T2, T3, T7 | hecha |
+| T5 | arquitecto | Sonnet · medium | T1 | sí | — | T2, T3, T7 | hecha |
+| T6 | devops | Sonnet · medium | T2, T3, T5 | sí | — | T7 | hecha |
+| T7 | arquitecto | Sonnet · medium | — | — | — | T1–T6 | hecha |
 | T8 | devops | Haiku · medium | T1–T7 | — | — | T10 | pendiente |
 | T9 | devops | Haiku · medium | T8 | — | — | T10 | pendiente |
 | T10 | backend | Haiku · low | T1, T5 (sesión nueva) | — | — | T8, T9 | pendiente |
