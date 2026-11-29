@@ -10,6 +10,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./web": {
+      "types": "./dist/web.d.ts",
+      "default": "./dist/web.js"
+    },
     "./tsconfig.base.json": "./tsconfig.base.json",
     "./tsconfig.lib.json": "./tsconfig.lib.json",
     "./tsconfig.next.json": "./tsconfig.next.json",
@@ -18,9 +22,12 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "cobertura": "vitest run --coverage",
+    "mutantes": "stryker run"
   },
   "dependencies": {
+    "pino": "10.4.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -30,6 +37,9 @@
     "eslint": "10.16.0",
     "typescript-eslint": "8.74.0",
     "@typescript-eslint/rule-tester": "8.74.0",
-    "@typescript-eslint/utils": "8.74.0"
+    "@typescript-eslint/utils": "8.74.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1"
   }
 }
