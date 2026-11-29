@@ -43,3 +43,4 @@ Lint con reglas propias (`packages/config/eslint-plugin-regalos`), semgrep (`pac
 - `pnpm install` · `pnpm build` · `pnpm typecheck` · `pnpm lint` · `pnpm test`
 - `pnpm --filter <paquete> test`: mientras trabajas, solo el paquete afectado; suite completa al cerrar.
 - `pnpm dev:docker`: levanta postgres, api (:3000), panel (:3001), marketplace (:3002) y worker.
+- En sesiones en la nube, si `docker info` falla, enciende Docker con `nohup dockerd > /tmp/dockerd.log 2>&1 &` antes de `pnpm dev:docker`.
