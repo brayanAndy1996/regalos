@@ -12,10 +12,10 @@
 | T3 | tester | Opus · high | T1 | sí | — | T2, T4, T5 | hecha |
 | T4 | tester | Opus · high | T1 | — | — | T2, T3, T5 | hecha |
 | T5 | tester | Opus · high | T1 | sí | — | T2, T3, T4 | hecha |
-| T6 | devops | Opus · high | T3 | — | — | — | pendiente |
-| T7 | devops | Sonnet · medium | T2, T6 | — | — | — | pendiente |
-| T8 | backend | Sonnet · medium | T5, T6, T7 | — | — | T9 | pendiente |
-| T9 | frontend | Sonnet · medium | T5, T7 | — | — | T8 | pendiente |
+| T6 | devops | Opus · high | T3 | — | — | — | hecha |
+| T7 | devops | Sonnet · medium | T2, T6 | — | — | — | hecha |
+| T8 | backend | Sonnet · medium | T5, T6, T7 | — | — | T9 | hecha |
+| T9 | frontend | Sonnet · medium | T5, T7 | — | — | T8 | hecha |
 | T10 | devops | Sonnet · medium | T8, T9 | — | — | — | pendiente |
 | T11 | adversario | Opus · high | T10 | — | sí | — | pendiente |
 | T12 | devops / backend / frontend | según el archivo | T11 | — | — | — | pendiente |
