@@ -1,4 +1,4 @@
-import { noImplementado } from '../entorno.js';
+import { esContexto } from './campos.js';
 import type { Logger } from './logger.js';
 
 export interface LoggerNest {
@@ -10,6 +10,36 @@ export interface LoggerNest {
   fatal?(mensaje: unknown, ...opcionales: unknown[]): void;
 }
 
-export function crearLoggerNest(_log: Logger): LoggerNest {
-  return noImplementado(_log);
+type MetodoNest = 'log' | 'error' | 'warn' | 'debug' | 'verbose' | 'fatal';
+
+const NIVELES: Record<MetodoNest, keyof Logger> = {
+  log: 'info',
+  error: 'error',
+  warn: 'warn',
+  debug: 'debug',
+  verbose: 'debug',
+  fatal: 'error',
+};
+
+// Compatible por estructura con LoggerService de Nest; el mensaje se descarta siempre.
+export function crearLoggerNest(log: Logger): LoggerNest {
+  const emitir =
+    (metodo: MetodoNest) =>
+    (mensaje: unknown, ...opcionales: unknown[]): void => {
+      const campos: Record<string, unknown> = {};
+      const contexto = opcionales.findLast(esContexto);
+      if (contexto !== undefined) campos.contexto = contexto;
+      const error = [mensaje, ...opcionales].find((p) => p instanceof Error);
+      if (error !== undefined) campos.error = error;
+      log[NIVELES[metodo]](`nest.${metodo}`, campos);
+    };
+
+  return {
+    log: emitir('log'),
+    error: emitir('error'),
+    warn: emitir('warn'),
+    debug: emitir('debug'),
+    verbose: emitir('verbose'),
+    fatal: emitir('fatal'),
+  };
 }

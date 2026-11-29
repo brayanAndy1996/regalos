@@ -1,4 +1,5 @@
-import { noImplementado } from '../entorno.js';
+import { pino } from 'pino';
+import { filtrarCampos, normalizarEvento } from './campos.js';
 
 export type ServicioLog = 'api' | 'worker' | 'migraciones';
 
@@ -19,6 +20,40 @@ export interface Logger {
   error(evento: string, campos?: Record<string, unknown>): void;
 }
 
-export function crearLogger(_opciones: OpcionesLogger): Logger {
-  return noImplementado(_opciones);
+type Nivel = keyof Logger;
+
+// Nivel mínimo debug en desarrollo (ENTORNO ausente = desarrollo) e info en el resto.
+function nivelMinimo(): Nivel {
+  const entorno = process.env.ENTORNO;
+  return entorno === undefined || entorno === 'desarrollo' ? 'debug' : 'info';
+}
+
+function marcaDeHora(hora: (() => string) | undefined): () => string {
+  if (hora) return () => `,"hora":${JSON.stringify(hora())}`;
+  return () => pino.stdTimeFunctions.isoTime().replace('"time"', '"hora"');
+}
+
+export function crearLogger(opciones: OpcionesLogger): Logger {
+  // Síncrono para no perder la última línea antes de `exit`.
+  const destino = opciones.destino ?? pino.destination({ dest: 1, sync: true });
+  const base = pino(
+    {
+      level: nivelMinimo(),
+      base: { servicio: opciones.servicio },
+      timestamp: marcaDeHora(opciones.hora),
+      formatters: { level: (nivel) => ({ nivel }) },
+    },
+    destino,
+  );
+
+  const emitir =
+    (nivel: Nivel) =>
+    (evento: string, campos?: Record<string, unknown>): void => {
+      const { permitidos, descartados } = filtrarCampos(campos);
+      const linea: Record<string, unknown> = { evento: normalizarEvento(evento), ...permitidos };
+      if (descartados > 0) linea.descartados = descartados;
+      base[nivel](linea);
+    };
+
+  return { debug: emitir('debug'), info: emitir('info'), warn: emitir('warn'), error: emitir('error') };
 }
