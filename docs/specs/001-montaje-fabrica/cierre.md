@@ -1,5 +1,5 @@
 # 001 · Cierre
-Fusión: PR a `main` desde `claude/vibrant-albattani-w17iup` (junto con la Fase 0), 2026-11-29
+Fusión: PR #1 a `main` desde `claude/vibrant-albattani-w17iup` (junto con la Fase 0), 2026-11-29, por pedido explícito del usuario
 Decisiones: TypeScript 6.0.3 (typescript-eslint aún no admite la 7); Node 26 en imágenes y `engines >=22.12`; pnpm se instala con npm porque Node 26 ya no trae corepack; `pnpm lint` corre sin turbo; el check requerido para proteger `main` es «Verificación final» del CI completo.
 Hallazgos: H-1 alta (corregido y re-verificado), H-3 media (pendiente para una spec D de la fábrica), H-2, H-4, H-5 y H-6 bajas. Detalle en `docs/specs/HALLAZGOS.md`.
 Ajustes a la fábrica: `devops.md` verifica desde clon limpio y detiene procesos; `frontend.md`, `backend.md` y `movil.md` detienen procesos; nota de Drizzle en ADR 0012.
