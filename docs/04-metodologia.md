@@ -261,8 +261,11 @@ Toda convención crítica que se pueda comprobar por máquina se comprueba por m
 | Aislamiento entre clientes (por ejemplo, toda consulta dentro del envoltorio de tenant) | Regla que prohíbe usar el cliente de base de datos fuera del envoltorio | CI nivel 1 |
 | Seguridad de la base (por ejemplo, nunca desactivar RLS) | semgrep sobre migraciones | CI nivel 1 |
 | Secretos | Escáner de secretos y regla sobre el logger con campos sensibles | CI nivel 1 |
-| Quien implementa no edita pruebas ni `holdout/` | Hook `PreToolUse` según el rol | Al instante |
+| Quien implementa no edita pruebas ni `holdout/` | Hook `PreToolUse` según el rol, también sobre Bash (ADR 0017): bloquea comandos con `holdout`, búsquedas recursivas sin ruta y destinos de escritura fuera de las carpetas del rol | Al instante |
 | Tester y adversario no tocan producción | El mismo hook | Al instante |
+| Cada commit solo toca las rutas de su rol | Check de CI «Rutas por rol»: lee el trailer `Rol: <rol>` (exactamente uno por commit) y evalúa cada ruta tocada con la misma tabla del hook; `Rol: usuario` omite el control y queda listado en el resumen del job | CI nivel 1 |
+
+El hook lee el texto del comando y no es un límite de seguridad: no ve `node -e` ni `sh -c '…'`. Esas escrituras las atrapa el check de CI; esas lecturas, nadie. `disallowedTools` de un agente quita herramientas enteras, no comandos; por eso solo se usa para `PowerShell` y `Monitor`. En Windows nativo se exige Git Bash.
 | Frontend no inventa endpoints | Cliente generado desde los contratos | Compilación |
 | Integraciones externas en mock por defecto | Prueba que arranca la app sin credenciales externas | CI nivel 1 |
 | **[Regalos]** Todo envío de WhatsApp pasa por `enviarWhatsApp()` (revisa contador mensual, ventana de 24 h e interruptor del bot) | Regla de lint que prohíbe usar el cliente de la API de Meta fuera del envoltorio | CI nivel 1 |
@@ -323,7 +326,7 @@ Devops (Haiku) llena estos campos en `cierre.md` y agrega una fila a `METRICAS.m
 | 2 · Completo | Aislamiento entre clientes, cobertura completa, integración con base de datos, E2E web, **E2E móvil con Maestro [Regalos]**, escenarios ocultos, en jobs paralelos | Pull request, push a `main`, a mano | ≤ 30 min |
 | 2 · Mutantes | Mutation testing incremental sobre los archivos que tocó una spec A | Pull request de specs A | En paralelo |
 
-- Un push de solo documentación no dispara el CI. Un segundo push a la misma rama cancela la corrida anterior (salvo en `main`).
+- El CI liviano corre en todo push, también de solo documentación; en ese caso solo trabaja «Rutas por rol» (≤ 1 min) y se salta el job pesado (ADR 0017). Todo commit lleva el trailer `Rol: <rol>`, uno por commit; los commits del usuario llevan `Rol: usuario` y el job los lista. Un segundo push a la misma rama cancela la corrida anterior (salvo en `main`).
 - Flujo: rama `spec/NNN-nombre` → pull request a `main` → CI completo en verde → fusión.
 
 **Definición de hecho común a todos los niveles**: criterios de aceptación con evidencia en `resultados.md`, `tasks.md` actualizado, ningún secreto en código ni logs, CI en verde y métricas llenas en `cierre.md`. Cada nivel suma lo de su fila en Niveles de riesgo.
