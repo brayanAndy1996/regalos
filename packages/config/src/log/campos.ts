@@ -9,7 +9,8 @@ const EVENTO = /^[a-z_]+(\.[a-z_]+)*$/;
 // Sin dígitos en claves, contextos ni nombres de variables (A-1, A-4): no pueden llevar un celular.
 const CLAVE_ID = /^[a-z][A-Za-z]*Id$/;
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
-const SENAL = /^SIG[A-Z0-9]+$/;
+// Lista cerrada de señales de proceso (B-1): un texto libre tras `SIG` podría llevar un celular.
+const SENALES: ReadonlySet<unknown> = new Set(['SIGTERM', 'SIGINT', 'SIGHUP', 'SIGQUIT', 'SIGUSR1', 'SIGUSR2']);
 const CONTEXTO = /^[A-Za-z][A-Za-z_]{0,63}$/;
 const VARIABLE = /^[A-Z][A-Z_]*$/;
 
@@ -24,11 +25,31 @@ function entero(min: number, max: number): Validador {
   return (v) => (Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? v : undefined);
 }
 
-// Copia primero y valida la copia: un Proxy no puede cambiar lo que se emite tras validarlo.
+// Más nombres que esto no caben en un `config.invalida` real; se acota antes de recorrer (B-3).
+const MAX_VARIABLES = 50;
+
+function variable(v: unknown, indice: number): string | undefined {
+  const descriptor = Object.getOwnPropertyDescriptor(v, indice);
+  if (descriptor === undefined || !('value' in descriptor)) return undefined;
+  const x: unknown = descriptor.value;
+  return typeof x === 'string' && VARIABLE.test(x) ? x : undefined;
+}
+
+// Copia plana y propia en un arreglo nuevo (B-2): sin `slice` ni `Symbol.species` ni métodos del arreglo
+// recibido; solo índices propios con valor (sin getters ni huecos), cada uno leído una vez y validado.
 function variables(v: unknown): unknown {
   if (!Array.isArray(v)) return undefined;
-  const copia: unknown[] = Array.prototype.slice.call(v);
-  return copia.every((x) => typeof x === 'string' && VARIABLE.test(x)) ? copia : undefined;
+  const longitud: unknown = v.length;
+  if (typeof longitud !== 'number' || !Number.isInteger(longitud) || longitud < 0 || longitud > MAX_VARIABLES) {
+    return undefined;
+  }
+  const copia: string[] = [];
+  for (let i = 0; i < longitud; i++) {
+    const x = variable(v, i);
+    if (x === undefined) return undefined;
+    copia.push(x);
+  }
+  return copia;
 }
 
 export const esContexto = (v: unknown): v is string => typeof v === 'string' && CONTEXTO.test(v);
@@ -37,7 +58,7 @@ const VALIDADORES = new Map<string, Validador>([
   ['duracionMs', entero(0, Number.MAX_SAFE_INTEGER)],
   ['codigoHttp', entero(100, 599)],
   ['puerto', entero(1, 65535)],
-  ['senal', texto(SENAL)],
+  ['senal', (v) => (SENALES.has(v) ? v : undefined)],
   ['contexto', texto(CONTEXTO)],
   ['variables', variables],
   ['error', (v) => serializarError(v)],

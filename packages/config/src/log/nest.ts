@@ -36,8 +36,9 @@ export function crearLoggerNest(log: Logger): LoggerNest {
     (metodo: MetodoNest) =>
     (mensaje: unknown, ...opcionales: unknown[]): void => {
       const campos: Record<string, unknown> = {};
-      const contexto = opcionales.findLast(esContexto);
-      if (contexto !== undefined) campos.contexto = contexto;
+      // Nest pone el contexto siempre al final: solo se valida el último parámetro, nunca uno anterior (B-4).
+      const ultimo = opcionales.length > 0 ? opcionales[opcionales.length - 1] : undefined;
+      if (esContexto(ultimo)) campos.contexto = ultimo;
       const error = [mensaje, ...opcionales].find(esError);
       if (error !== undefined) campos.error = error;
       log[NIVELES[metodo]](`nest.${metodo}`, campos);
