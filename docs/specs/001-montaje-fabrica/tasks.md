@@ -11,7 +11,7 @@
 | T7 | devops | Sonnet · medium | T4, T5, T6 | — | — | — | hecha |
 | T8 | arquitecto | Opus · high | T1 | — | — | ∥ | hecha |
 | T9 | tester | Sonnet · medium | T7, T8 | — | — | — | hecha |
-| T10 | devops | Haiku · medium | T9 | — | — | — | hecha |
+| T10 | devops | Haiku · medium | T9 | — | — | — | en curso |
 
 Todas las tareas de devops usan Sonnet porque diseñan CI, Docker y hooks (regla de la metodología). Solo el cierre es mecánico y va con Haiku.
 
