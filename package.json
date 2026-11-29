@@ -9,9 +9,13 @@
   "scripts": {
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
-    "lint": "turbo run lint",
+    "lint": "node packages/config/bin/lint.mjs",
+    "reglas": "node packages/config/bin/reglas.mjs",
     "test": "turbo run test",
     "dev": "turbo run dev",
+    "dev:docker": "docker compose -f infra/compose.dev.yml up --build",
+    "dev:docker:bajar": "docker compose -f infra/compose.dev.yml down",
+    "dev:docker:limpiar": "docker compose -f infra/compose.dev.yml down -v",
     "gen": "turbo gen",
     "test:hooks": "node --test .claude/hooks/test/limites-rol.test.mjs"
   },

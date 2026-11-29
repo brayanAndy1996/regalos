@@ -9,7 +9,6 @@
   "scripts": {
     "build": "nest build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "echo 'lint: reglas en T5'",
     "test": "vitest run --passWithNoTests",
     "dev": "nest start --watch",
     "start": "node dist/main.js",

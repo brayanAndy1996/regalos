@@ -1,0 +1,29 @@
+# ADR 0008 / 0016 · Nunca desactivar ni dejar sin forzar el aislamiento por tienda (RLS) desde migraciones.
+rules:
+  - id: rls-nunca-desactivar
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Esta migración debilita el aislamiento por tienda (RLS). Prohibido: DISABLE ROW LEVEL SECURITY,
+      NO FORCE ROW LEVEL SECURITY, BYPASSRLS, DROP POLICY, SECURITY DEFINER y GRANT ... TO regalos_app (ADR 0008).
+    paths:
+      include: ['**/migraciones/**/*.sql']
+    pattern-either:
+      - pattern-regex: '(?i)\bDISABLE\s+ROW\s+LEVEL\s+SECURITY\b'
+      - pattern-regex: '(?i)\bNO\s+FORCE\s+ROW\s+LEVEL\s+SECURITY\b'
+      - pattern-regex: '(?i)(?<![A-Za-z_])BYPASSRLS\b'
+      - pattern-regex: '(?i)\bDROP\s+POLICY\b'
+      - pattern-regex: '(?i)\bSECURITY\s+DEFINER\b'
+      - pattern-regex: '(?i)\bGRANT\b[^;]*\bTO\b[^;]*\bregalos_app\b'
+    metadata: { adr: '0008, 0016', ca: 'CA-5' }
+
+  - id: rls-forzar-al-habilitar
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      `ENABLE ROW LEVEL SECURITY` sin un `FORCE ROW LEVEL SECURITY` posterior sobre la misma tabla en la misma migración:
+      sin FORCE el dueño de la tabla se salta las políticas (ADR 0008).
+    paths:
+      include: ['**/migraciones/**/*.sql']
+    pattern-regex: '(?is)ALTER\s+TABLE\s+(?:ONLY\s+)?(\S+)\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY\s*;(?!.*?ALTER\s+TABLE\s+(?:ONLY\s+)?\1\s+FORCE\s+ROW\s+LEVEL\s+SECURITY)'
+    metadata: { adr: '0008, 0016', ca: 'CA-5' }

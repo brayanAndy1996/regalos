@@ -14,7 +14,6 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "echo 'lint: reglas en T5'",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
