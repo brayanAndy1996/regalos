@@ -16,9 +16,9 @@
 | T7 | devops | Sonnet · medium | T2, T6 | — | — | — | hecha |
 | T8 | backend | Sonnet · medium | T5, T6, T7 | — | — | T9 | hecha |
 | T9 | frontend | Sonnet · medium | T5, T7 | — | — | T8 | hecha |
-| T10 | devops | Sonnet · medium | T8, T9 | — | — | — | pendiente |
-| T11 | adversario | Opus · high | T10 | — | sí | — | pendiente |
-| T12 | devops / backend / frontend | según el archivo | T11 | — | — | — | pendiente |
+| T10 | devops | Sonnet · medium | T8, T9 | — | — | — | hecha |
+| T11 | adversario | Opus · high | T10 | — | sí | — | hecha |
+| T12 | devops / backend / frontend | según el archivo | T11 | — | — | — | hecha |
 | T13 | tester | Opus · high | T12 | — | — | — | pendiente |
 | T14 | tester | Opus · high | T13 | — | — | — | pendiente |
 | T15 | arquitecto | Opus · high | T14 | — | — | — | pendiente |

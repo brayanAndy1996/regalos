@@ -6,7 +6,7 @@ Una línea por spec; el detalle va en su `cierre.md`. Estados: borrador → apro
 | --- | --- | --- | --- | --- |
 | 001-montaje-fabrica | D | hecha | — | Fusionada a main por el PR #1. CA-9 (prueba del usuario en Windows) confirmado por el usuario el 2026-11-29 |
 | 002-bash-por-rol | D | hecha | — | Fusionada a main por el PR #2. Hook sobre Bash y check «Rutas por rol»; todo commit lleva trailer `Rol:`. Sigue 003-config-y-logger (A) |
-| 003-config-y-logger | A | en curso | T10 (lockfile y exenciones) | Primera A: estrena ocultos y mutation; vacía parte de H-6. Aprobada por el usuario el 2026-11-29 con A en P1–P7 |
+| 003-config-y-logger | A | en curso | T13 (mutation testing) | Primera A: estrena ocultos y mutation; vacía parte de H-6. Aprobada por el usuario el 2026-11-29 con A en P1–P7 |
 | 004-aislamiento-tiendas | A | pendiente | — | Envoltorios y RLS; borra el bloque de exenciones de H-6 |
 | 005-acceso-y-sesiones | A | pendiente | — | — |
 | 006-dinero-y-envio | A | pendiente | — | Puede ir en paralelo con 004–005 |
