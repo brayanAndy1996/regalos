@@ -1,8 +1,11 @@
 import { defineConfig } from 'drizzle-kit';
+import { cargarConfig, esquemaMigraciones } from '@regalos/config';
+
+const config = cargarConfig(esquemaMigraciones);
 
 export default defineConfig({
   dialect: 'postgresql',
   schema: './src/schema.ts',
   out: './migraciones',
-  dbCredentials: { url: process.env.DATABASE_URL ?? 'postgres://regalos:regalos@localhost:5432/regalos' },
+  dbCredentials: { url: config.baseDatosUrl },
 });
