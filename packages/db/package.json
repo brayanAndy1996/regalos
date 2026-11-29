@@ -15,7 +15,9 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "echo 'lint: reglas en T5'",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "migrar": "tsc -p tsconfig.json && node dist/migrar.js",
+    "migracion:generar": "drizzle-kit generate"
   },
   "dependencies": {
     "drizzle-orm": "0.45.4",

@@ -8,7 +8,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "echo 'lint: reglas en T5'",
     "test": "vitest run --passWithNoTests",
-    "dev": "tsc -p tsconfig.json --watch"
+    "dev": "tsc -p tsconfig.json --watch",
+    "start": "node dist/main.js"
   },
   "dependencies": {
     "pg-boss": "12.40.0",
