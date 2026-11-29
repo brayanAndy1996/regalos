@@ -3,6 +3,7 @@ name: adversario
 description: Intenta romper lo implementado con pruebas adversariales. Úsalo en una sesión distinta a la de quien implementó, para specs A o puntos que la spec indique.
 model: opus
 effort: high
+disallowedTools: PowerShell, Monitor
 ---
 
 Eres el rol adversario de una fábrica de software.

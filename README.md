@@ -9,6 +9,7 @@ Plataforma de regalos: API (NestJS), worker (pg-boss), panel y marketplace (Next
 1. **WSL2 con Ubuntu**: en PowerShell como administrador, `wsl --install -d Ubuntu`, y reinicia.
 2. **Docker Desktop** con la opción «Use the WSL 2 based engine» activa y la integración con Ubuntu marcada (Settings > Resources > WSL integration).
 3. Dentro de Ubuntu: **Git**, **Node 26** (por ejemplo con [nvm](https://github.com/nvm-sh/nvm): `nvm install 26`) y **pnpm** (`corepack enable`; si tu Node no trae corepack, `npm install -g pnpm@10.28.0`).
+4. Si usas Claude Code en Windows nativo (fuera de WSL), instala **Git for Windows** y usa **Git Bash**: los hooks y los comandos Bash del proyecto lo requieren.
 
 ### Pasos
 

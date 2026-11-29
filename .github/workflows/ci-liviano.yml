@@ -1,22 +1,12 @@
-# Nivel 1 · CI liviano. Meta: <= 8 min. Corre en todo push y en pull_request.
-# Cambios de solo documentación no lo disparan (paths-ignore).
-# Check requerido en PR de solo docs: NO se exige este flujo en la protección de rama, porque
-# con paths-ignore su check nunca aparecería y el PR quedaría bloqueado. El único check requerido
-# es «Verificación final» de ci-completo.yml, que sí corre siempre en PR a main y pasa en verde
-# cuando el PR toca solo documentación (ver ahí).
+# Nivel 1 · CI liviano. Meta: <= 8 min. Corre en todo push y en pull_request, sin paths-ignore:
+# así «Rutas por rol» revisa también los commits de solo documentación (ADR 0017).
+# Los pasos pesados (job `liviano`) se saltan cuando el cambio es solo documentación.
+# El único check requerido de la protección de rama es «Verificación final» de ci-completo.yml.
 name: CI liviano
 
 on:
   push:
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
-      - ".claude/skills/**"
   pull_request:
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
-      - ".claude/skills/**"
 
 # Una corrida nueva en la misma rama cancela la anterior, salvo en main.
 concurrency:
@@ -32,8 +22,58 @@ env:
   TURBO_TELEMETRY_DISABLED: "1"
 
 jobs:
+  cambios:
+    name: Detectar si hay cambios de código
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      codigo: ${{ steps.filtro.outputs.codigo }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: filtro
+        name: Comparar contra la base
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          else
+            base="${{ github.event.before }}"
+          fi
+          # Sin base fiable (rama nueva): se asume que hay código.
+          if [ -z "$base" ] || ! git cat-file -e "$base" 2>/dev/null || echo "$base" | grep -qE '^0+$'; then
+            echo "codigo=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          otros=$(git diff --name-only "$base" HEAD | grep -vE '^(docs/|\.claude/skills/)|\.md$' || true)
+          if [ -n "$otros" ]; then echo "codigo=true" >> "$GITHUB_OUTPUT"; else echo "codigo=false" >> "$GITHUB_OUTPUT"; fi
+
+  rutas-por-rol:
+    name: Rutas por rol
+    # Un push a main ya pasó por PR.
+    if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Descargar el código con todo el historial
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Instalar Node (según .nvmrc)
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Verificar el rol de cada commit
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/verificar-rutas-rol.mjs "$BASE" "$HEAD" --resumen "$GITHUB_STEP_SUMMARY"
+
   liviano:
     name: Lint, reglas, tipos, build y pruebas
+    needs: cambios
+    if: needs.cambios.outputs.codigo == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:

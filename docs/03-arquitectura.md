@@ -256,7 +256,7 @@ Entrada del paso 0.4. Detalle de representación en el ADR 0016.
 | **Stock** | Solo el servicio de reservas escribe stock | semgrep: prohíbe escribir en `existencias`, `reservas` y `movimientos_stock` fuera de `aplicacion/inventario` | CI 1 |
 | | Nunca negativo | `CHECK` en la base; CO-06 con transacciones simultáneas; conciliación de movimientos | CI 2 |
 | **Contrato** | Los clientes no inventan endpoints ni tocan la base | Cliente tipado del contrato; ESLint prohíbe a `apps/panel`, `apps/marketplace` y `apps/repartidor` importar `db`, `aplicacion`, `dominio` e `integraciones` | Compilación y CI 1 |
-| **Roles** | Quien implementa no edita pruebas; tester y adversario no tocan producción | Hook `PreToolUse` por ruta (metodología) | Al instante |
+| **Roles** | Quien implementa no edita pruebas; tester y adversario no tocan producción; nadie salvo tester lee `holdout/` | Hook `PreToolUse` por ruta sobre Write, Edit, Read, Grep, Glob y Bash (el texto del comando, heurístico); `disallowedTools: PowerShell, Monitor` en los 7 agentes, que no pasan por el hook. Respaldo: check de CI «Rutas por rol» sobre el trailer `Rol:` de cada commit, con la misma tabla (ADR 0017) | Al instante y CI 1 |
 
 Cada regla propia lleva una prueba con un ejemplo que debe fallar.
 
