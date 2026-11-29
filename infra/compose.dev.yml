@@ -1,0 +1,95 @@
+# Entorno de desarrollo completo. Uso: pnpm dev:docker (desde la raíz). No requiere archivo .env.
+name: regalos
+
+x-bd: &bd
+  DATABASE_URL: postgres://${POSTGRES_USER:-regalos}:${POSTGRES_PASSWORD:-regalos_dev}@postgres:5432/${POSTGRES_DB:-regalos}
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-regalos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-regalos_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-regalos}
+    ports:
+      - "${POSTGRES_PUERTO:-5432}:5432"
+    volumes:
+      - postgres_datos:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrador:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: servicio
+      args: { APP: db }
+    working_dir: /app/packages/db
+    command: ["node", "dist/migrar.js"]
+    environment: *bd
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: servicio
+      args: { APP: api }
+    environment:
+      <<: *bd
+      PORT: "3000"
+    ports:
+      - "${API_PUERTO:-3000}:3000"
+    depends_on:
+      migrador: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/salud').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  worker:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: servicio
+      args: { APP: worker }
+    environment: *bd
+    depends_on:
+      migrador: { condition: service_completed_successfully }
+
+  panel:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: web
+      args: { APP: panel, API_URL_INTERNA: "http://api:3000/api" }
+    environment:
+      API_URL_INTERNA: http://api:3000/api
+      PORT: "3001"
+    ports:
+      - "${PANEL_PUERTO:-3001}:3001"
+    depends_on:
+      api: { condition: service_healthy }
+
+  marketplace:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: web
+      args: { APP: marketplace, API_URL_INTERNA: "http://api:3000/api" }
+    environment:
+      API_URL_INTERNA: http://api:3000/api
+      PORT: "3002"
+    ports:
+      - "${MARKETPLACE_PUERTO:-3002}:3002"
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  postgres_datos:

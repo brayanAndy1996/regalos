@@ -1,0 +1,16 @@
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+**/*.tsbuildinfo
+.git
+.claude
+.env
+.env.*
+!.env.example
+coverage
+docs
+tests
+infra
+Dockerfile
+.dockerignore
