@@ -3,9 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -p 3002",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -p 3002",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "echo 'lint: reglas en T5'",
     "test": "vitest run --passWithNoTests"
