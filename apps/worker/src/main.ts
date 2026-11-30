@@ -6,7 +6,7 @@ const log = crearLogger({ servicio: 'worker' });
 instalarManejadoresProceso(log);
 const config = cargarConfigOSalir(esquemaWorker, log);
 
-const boss = new PgBoss(config.baseDatosUrl);
+const boss = new PgBoss(config.colaUrl);
 boss.on('error', (e) => log.error('boss.error', { error: e }));
 
 await boss.start();

@@ -1,1 +1,1 @@
-export * from './eco.js';
+export * from './plataforma/eco.js';
