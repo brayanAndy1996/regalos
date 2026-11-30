@@ -35,8 +35,8 @@
 | T19b | backend | Sonnet · medium | T19a | — | — | T19c | hecha |
 | T19c | devops | Haiku · medium | T19 | — | — | T19a, T19b | hecha |
 | T20a | devops | Sonnet · medium | T19 | — | — | — | hecha |
-| T20 | devops | Sonnet · medium | T19 | — | — | — | pendiente |
-| T21 | arquitecto | Opus · high | T19 | — | — | T20 | condicional |
+| T20 | devops | Sonnet · medium | T19 | — | — | — | hecha |
+| T21 | arquitecto | Opus · high | T19 | — | — | T20 | hecha |
 
 T9 y T10 van en paralelo porque no comparten archivos; si las reglas de T9 marcan una migración de T10, lo resuelve T12 devolviéndolo a backend.
 
