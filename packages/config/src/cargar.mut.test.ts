@@ -84,7 +84,11 @@ describe('DATABASE_URL · puerto', () => {
 
   it('rechaza el puerto 0 y lista solo el nombre', () => {
     try {
-      cargarConfig(esquemaApi, { ENTORNO: 'produccion', DATABASE_URL: 'postgres://u:clave-INVENTADA@db:0/regalos' });
+      cargarConfig(esquemaApi, {
+        ENTORNO: 'produccion',
+        DATABASE_URL: 'postgres://u:clave-INVENTADA@db:0/regalos',
+        PANEL_URL: 'https://panel.inventada.example',
+      });
       expect.unreachable();
     } catch (e) {
       expect(e).toBeInstanceOf(ErrorConfig);

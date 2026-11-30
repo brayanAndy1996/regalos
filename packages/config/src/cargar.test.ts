@@ -15,12 +15,14 @@ const CLAVE = 'clave-INVENTADA-123';
 const URL_CON_CLAVE_Y_PUERTO_MALO = `postgres://u:${CLAVE}@localhost:99999/x`;
 const URL_INVENTADA = 'postgres://usuario_inventado:otra-clave-INVENTADA@db-inventada:5433/regalos_inventada';
 const URL_COLA_INVENTADA = 'postgres://cola_inventada:clave-cola-INVENTADA@db-inventada:5433/regalos_inventada';
+const PANEL_LOCAL = 'http://localhost:3001';
+const PANEL_INVENTADO = 'https://panel.inventada.example';
 
 // `urlDefecto`: la `baseDatosUrl` local de cada servicio; `obligatorias`: variables que faltan en producción.
 const ESQUEMAS: ReadonlyArray<
   readonly [string, z.ZodType<{ entorno: string; baseDatosUrl: string }, unknown>, string, readonly string[]]
 > = [
-  ['api', esquemaApi, URL_APP, ['DATABASE_URL']],
+  ['api', esquemaApi, URL_APP, ['DATABASE_URL', 'PANEL_URL']],
   ['worker', esquemaWorker, URL_APP, ['DATABASE_URL', 'DATABASE_URL_COLA']],
   ['migraciones', esquemaMigraciones, URL_MIGRADOR, ['DATABASE_URL', 'DATABASE_URL_COLA']],
 ];
@@ -77,7 +79,13 @@ afterEach(() => {
 
 describe('cargarConfig · defectos por ENTORNO', () => {
   it('sin variables (desarrollo): api en 3000 y base local (CA-3)', () => {
-    expect(cargarConfig(esquemaApi, {})).toEqual({ entorno: 'desarrollo', baseDatosUrl: URL_APP, puerto: 3000 });
+    expect(cargarConfig(esquemaApi, {})).toEqual({
+      entorno: 'desarrollo',
+      baseDatosUrl: URL_APP,
+      puerto: 3000,
+      panelUrl: PANEL_LOCAL,
+      proxyConfiable: [],
+    });
   });
 
   it('ENTORNO=prueba usa los mismos defectos locales', () => {
@@ -85,6 +93,8 @@ describe('cargarConfig · defectos por ENTORNO', () => {
       entorno: 'prueba',
       baseDatosUrl: URL_APP,
       puerto: 3000,
+      panelUrl: PANEL_LOCAL,
+      proxyConfiable: [],
     });
   });
 
@@ -117,16 +127,28 @@ describe('cargarConfig · defectos por ENTORNO', () => {
       ENTORNO: 'desarrollo',
       DATABASE_URL: URL_INVENTADA,
       PORT: '4100',
+      PANEL_URL: PANEL_INVENTADO,
+      API_PROXY_CONFIABLE: '10.0.0.1',
       OTRA_VARIABLE_INVENTADA: 'x',
     });
-    expect(config).toEqual({ entorno: 'desarrollo', baseDatosUrl: URL_INVENTADA, puerto: 4100 });
+    expect(config).toEqual({
+      entorno: 'desarrollo',
+      baseDatosUrl: URL_INVENTADA,
+      puerto: 4100,
+      panelUrl: PANEL_INVENTADO,
+      proxyConfiable: ['10.0.0.1'],
+    });
   });
 
   it('produccion con DATABASE_URL y sin PORT: puerto 3000 (defecto en todo entorno)', () => {
-    expect(cargarConfig(esquemaApi, { ENTORNO: 'produccion', DATABASE_URL: URL_INVENTADA })).toEqual({
+    expect(
+      cargarConfig(esquemaApi, { ENTORNO: 'produccion', DATABASE_URL: URL_INVENTADA, PANEL_URL: PANEL_INVENTADO }),
+    ).toEqual({
       entorno: 'produccion',
       baseDatosUrl: URL_INVENTADA,
       puerto: 3000,
+      panelUrl: PANEL_INVENTADO,
+      proxyConfiable: [],
     });
   });
 
@@ -165,6 +187,8 @@ describe('cargarConfig · defectos por ENTORNO', () => {
       entorno: 'desarrollo',
       baseDatosUrl: URL_APP,
       puerto: 3000,
+      panelUrl: PANEL_LOCAL,
+      proxyConfiable: [],
     });
   });
 
@@ -177,7 +201,15 @@ describe('cargarConfig · defectos por ENTORNO', () => {
     vi.stubEnv('ENTORNO', 'prueba');
     vi.stubEnv('DATABASE_URL', URL_INVENTADA);
     vi.stubEnv('PORT', '4200');
-    expect(cargarConfig(esquemaApi)).toEqual({ entorno: 'prueba', baseDatosUrl: URL_INVENTADA, puerto: 4200 });
+    vi.stubEnv('PANEL_URL', PANEL_INVENTADO);
+    vi.stubEnv('API_PROXY_CONFIABLE', '10.0.0.0/8');
+    expect(cargarConfig(esquemaApi)).toEqual({
+      entorno: 'prueba',
+      baseDatosUrl: URL_INVENTADA,
+      puerto: 4200,
+      panelUrl: PANEL_INVENTADO,
+      proxyConfiable: ['10.0.0.0/8'],
+    });
   });
 });
 
@@ -277,14 +309,22 @@ describe('cargarConfigOSalir · salida con proceso falso', () => {
     vi.stubEnv('ENTORNO', 'produccion');
     vi.stubEnv('DATABASE_URL', URL_INVENTADA);
     vi.stubEnv('PORT', '4300');
+    vi.stubEnv('PANEL_URL', PANEL_INVENTADO);
     const config = cargarConfigOSalir(esquemaApi, loggerFalso(), procesoFalso());
-    expect(config).toEqual({ entorno: 'produccion', baseDatosUrl: URL_INVENTADA, puerto: 4300 });
+    expect(config).toEqual({
+      entorno: 'produccion',
+      baseDatosUrl: URL_INVENTADA,
+      puerto: 4300,
+      panelUrl: PANEL_INVENTADO,
+      proxyConfiable: [],
+    });
   });
 
   it.each(ESQUEMAS)('%s: produccion sin URLs → un solo log.error y exit(1), en ese orden (CA-1)', (_n, esquema, _u, obligatorias) => {
     vi.stubEnv('ENTORNO', 'produccion');
     vi.stubEnv('DATABASE_URL', undefined);
     vi.stubEnv('DATABASE_URL_COLA', undefined);
+    vi.stubEnv('PANEL_URL', undefined);
     const registro: string[] = [];
     const log = loggerFalso(registro);
     const proceso = procesoFalso(registro);
@@ -298,22 +338,25 @@ describe('cargarConfigOSalir · salida con proceso falso', () => {
     vi.stubEnv('ENTORNO', 'produccion');
     vi.stubEnv('DATABASE_URL', URL_CON_CLAVE_Y_PUERTO_MALO);
     vi.stubEnv('PORT', 'abc');
+    vi.stubEnv('PANEL_URL', 'https://panel.inventada.example/ruta-secreta');
     const log = loggerFalso();
     const proceso = procesoFalso();
     expect(() => cargarConfigOSalir(esquemaApi, log, proceso)).toThrow(SalidaFalsa);
     expect(log.llamadas).toEqual([
-      { nivel: 'error', evento: 'config.invalida', campos: { variables: ['DATABASE_URL', 'PORT'] } },
+      { nivel: 'error', evento: 'config.invalida', campos: { variables: ['DATABASE_URL', 'PANEL_URL', 'PORT'] } },
     ]);
     const texto = inspect(log.llamadas, { depth: null });
     expect(texto).not.toContain(CLAVE);
     expect(texto).not.toContain('postgres://');
     expect(texto).not.toContain('abc');
+    expect(texto).not.toContain('ruta-secreta');
     expect(proceso.codigos).toEqual([1]);
   });
 
   it('con el logger real: una sola línea JSON con config.invalida y ["DATABASE_URL"] (CA-1)', () => {
     vi.stubEnv('ENTORNO', 'produccion');
     vi.stubEnv('DATABASE_URL', undefined);
+    vi.stubEnv('PANEL_URL', undefined);
     const escrito: string[] = [];
     const log = crearLogger({
       servicio: 'api',
@@ -325,7 +368,7 @@ describe('cargarConfigOSalir · salida con proceso falso', () => {
     const lineas = escrito.join('').split('\n').filter((l) => l !== '');
     expect(lineas).toHaveLength(1);
     const linea = JSON.parse(lineas[0] ?? '') as Record<string, unknown>;
-    expect(linea).toMatchObject({ servicio: 'api', evento: 'config.invalida', variables: ['DATABASE_URL'] });
+    expect(linea).toMatchObject({ servicio: 'api', evento: 'config.invalida', variables: ['DATABASE_URL', 'PANEL_URL'] });
     expect(proceso.codigos).toEqual([1]);
   });
 });
