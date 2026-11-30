@@ -22,11 +22,19 @@ Resultado → **?**: qué pruebas exige el nivel (ver `docs/04-metodologia.md` �
 
 ## Criterios de aceptación
 
+<!-- Si (2) es sí: ¿qué texto libre puede llegar a la salida (valores, nombres de clave, tipos, contextos, códigos, señales)? Cada uno con su CA que lo acote; un hueco cerrado en un campo suele estar abierto en el vecino (003, H-11, H-14, H-15). -->
+<!-- Un filtro de datos debe seguir siendo útil para operar: un CA con el caso real, p. ej. el error de pg envuelto por Drizzle (003, H-13). -->
+<!-- Cuando la regla sea de seguridad, escribe el CA para cada punto de entrada (importar y llamar, build y arranque), no solo para el primero (003, H-19). -->
+
 - **CA-1**: Dado …, cuando …, entonces … (verificable, con valores exactos: céntimos, horas de Lima, códigos HTTP)
 
 ## Casos de oro que aplican
 
 <!-- CO-xx de 02-requerimientos.md según el módulo (03-arquitectura.md «Casos de oro por módulo»), o «ninguno». -->
+
+## Riesgos conocidos
+
+<!-- Opcional: lo que ningún CA puede cerrar y se acepta, con su mitigación (p. ej. 003: un celular escrito con letras). -->
 
 ## Preguntas abiertas
 

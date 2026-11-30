@@ -21,8 +21,12 @@
 | T12 | devops / backend / frontend | según el archivo | T11 | — | — | — | hecha |
 | T13 | tester | Opus · high | T12 | — | — | — | pendiente |
 | T14 | tester | Opus · high | T13 | — | — | — | pendiente |
-| T15 | arquitecto | Opus · high | T14 | — | — | — | pendiente |
-| T16 | devops | Sonnet · medium | T15 | — | — | — | pendiente |
+| T15 | arquitecto | Opus · high | T14 | — | — | — | hecha (con cambios: T17 a T20) |
+| T16 | devops | Sonnet · medium | T20 | — | — | — | pendiente |
+| T17 | tester | Opus · high | T15 | sí | — | — | pendiente |
+| T18 | devops | Sonnet · medium | T17 | — | — | T19 | pendiente |
+| T19 | backend | Sonnet · medium | T17 | — | — | T18 | pendiente |
+| T20 | tester | Opus · high | T18, T19 | — | — | — | pendiente |
 
 T6 y T7 no van en paralelo: ambos son devops y comparten `packages/config/src/index.ts`.
 
@@ -115,6 +119,30 @@ Contexto: `plan.md`; `docs/adr/0018-config-y-log.md`; diff de la rama `spec/003-
 Hacer: revisar que el código cumple plan y ADR (campos permitidos, errores, subruta web, exenciones); registrar la ronda en `docs/specs/ATAQUES.md`
 Hecho cuando: aprobado o lista de cambios con archivo y motivo
 Escalamientos: —
+
+### T17 · Pruebas visibles de CA-11a y fixture del worker (tester)
+Contexto: `spec.md` (Aclaraciones: CA-11a); `plan.md` (Contratos: config web; Decisiones: latido del worker); `packages/config/src/web.test.ts`; `apps/worker/test/fixtures/boss-simulado.mjs`
+Hacer: en `web.test.ts`, con `window` definido después de importar: `cargarConfigWeb()` y `validarConfigWebAlArrancar()` lanzan, con `NEXT_RUNTIME=nodejs` y sin él, sin escribir en stderr ni llamar a `exit` (en rojo); `boss-simulado.mjs` abre un temporizador en `start` y lo cierra en `stop`, como el pg-boss real
+Hecho cuando: las nuevas de `web.test.ts` fallan por la guarda ausente; `pnpm --filter @regalos/worker test` sigue en verde; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: —
+
+### T18 · Guarda de `window` en cada función de `/web` (devops)
+Contexto: `plan.md` (Contratos: config web, guarda de navegador); `packages/config/src/web.ts`; `eslint.config.mjs` (solo el comentario de exenciones)
+Hacer: la misma guarda del módulo como primera instrucción de `cargarConfigWeb` y de `validarConfigWebAlArrancar`; corregir el comentario de `eslint.config.mjs`, que aún nombra el arranque del worker y las migraciones
+Hecho cuando: pruebas de T17 en verde; cobertura y mutantes de `web.ts` en el umbral; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: —
+
+### T19 · Quitar el latido del worker (backend)
+Contexto: `plan.md` (Decisiones: latido del worker); `apps/worker/src/main.ts`
+Hacer: quitar `setInterval` y `clearInterval` del latido
+Hecho cuando: `pnpm --filter @regalos/worker test` en verde con el fixture de T17; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si el worker sale solo con pg-boss real (T20), se repone con el comentario del motivo
+
+### T20 · Reverificación (tester)
+Contexto: `spec.md` (CA-10, CA-11a, CA-13); escenarios ocultos de T4
+Hacer: suite completa y ocultos; el worker con Postgres real (stack de `infra/compose.dev.yml` o `dist/main.js` contra él) sigue vivo 60 s tras `worker.listo` y cierra con 0 tras SIGTERM; anexar a `resultados.md`
+Hecho cuando: CA-13 en verde con los 40 ocultos, y el worker sin latido sigue vivo
+Escalamientos: si el worker sale solo, lo reporta (vuelve T19)
 
 ### T16 · Cierre (devops)
 Contexto: `docs/specs/_plantilla/cierre.md`; `docs/specs/METRICAS.md`; `docs/specs/ESTADO.md`

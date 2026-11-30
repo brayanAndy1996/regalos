@@ -63,6 +63,21 @@ Ocultos (tester, `holdout/`, del más dañino al menos):
 
 Mutation testing: `packages/config/src/` (esquemas, carga, logger, permitidos, errores), no las reglas de lint. Umbral: cobertura ≥ 90 % por archivo, mutantes muertos ≥ 80 %.
 
+## Aclaraciones del arquitecto (T15, 2026-11-30)
+
+Dentro de P6 y del ADR 0018; no cambian el alcance. El contrato detallado está en `plan.md`.
+
+- **CA-11a** (H-19): con `window` definido en `globalThis`, cada punto de entrada de `@regalos/config/web` lanza `Error`: evaluar el módulo, llamar a `cargarConfigWeb()` y llamar a `validarConfigWebAlArrancar()`, también cuando `window` aparece después de importar el módulo y sin importar `NEXT_RUNTIME`. Al lanzar, la salida queda vacía, `exit` no se llama y el `message` no contiene el valor de `API_URL_INTERNA`.
+- Los niveles del adaptador de Nest (`verbose` → `debug`, `fatal` → `error`) y las validaciones endurecidas en T12 (sin dígitos en claves, `contexto`, `variables` ni `tipo`; señales en lista cerrada; logger que nunca lanza; `codigo` buscado en la cadena de `cause`) quedan fijados en `plan.md` y en el ADR 0018.
+
+## Riesgos conocidos
+
+Lo que ninguna lista cerrada puede cerrar; se acepta y se revisa cuando una spec agregue campos:
+
+- Un celular escrito con letras («nueve ocho siete…») pasa en `contexto` o en `evento`: la validación quita dígitos, no significado. Mitigación: `evento` y `contexto` los escribe el código, no el usuario; quien agregue un campo con texto de usuario lo trae a revisión (ADR 0018).
+- Un `*Id` con forma de UUID puede contener dígitos de un dato personal (un UUID armado a mano con un celular dentro). Mitigación: los identificadores los genera la base; el logger no verifica el origen.
+- CA-11 con `next start`: `next.config.ts` llama a `cargarConfigWeb()` y falla antes que `instrumentation.ts`, así que la salida es texto de Next con la pila de `ErrorConfig` (sin el valor) y no la línea JSON de `validarConfigWebAlArrancar`; ese camino solo lo prueban las pruebas unitarias. Si un cambio futuro mete un valor en `ErrorConfig` (`message`, `cause` o propiedades), Next lo imprimiría: por eso `ErrorConfig` no lleva valores ni `cause` (CA-2).
+
 ## Preguntas abiertas
 
 Ninguna.
