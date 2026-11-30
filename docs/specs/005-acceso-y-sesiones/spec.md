@@ -43,7 +43,7 @@ Datos inventados: T1 «Florería Rosa» `0192f0a0-0000-7000-8000-000000000001` y
 - **CA-4**: `sesiones` guarda solo el SHA-256 del token; ninguna columna de ninguna tabla contiene el token; mandar como cookie el valor guardado → 401.
 - **CA-5**: `sesion` con cookie válida → 200 con el usuario; sin cookie, con un carácter cambiado, con otro formato o tras `salir` → 401 `NO_AUTENTICADO`, mismo cuerpo, y la respuesta borra la cookie.
 - **CA-6** (RF-004, cada vía): con una sesión abierta de Beto, la primera petición que empieza después de confirmar (a) Ana lo suspende, (b) Ana lo elimina, (c) T1 pasa a `suspendida` en la base, (d) Dante cierra sus sesiones, (e) Beto restablece con un enlace, (f) Beto cambia su contraseña desde otra sesión → 401 en `sesion` y en `usuarios.listar`. En (a), (b), (d) y (e) sus filas de `sesiones` se borran en la misma transacción.
-- **CA-7** (PA-2): sesión de Ana sin uso 30 días + 1 s → 401; usada a diario, a los 90 días + 1 s del ingreso → 401. Sesión de Dante o Elsa sin uso 12 h + 1 s → 401.
+- **CA-7** (PA-2): sesión de Ana sin uso 30 días + 1 s → 401; usada a diario, a los 90 días + 1 s del ingreso → 401. Sesión de Dante o Elsa sin uso 12 h + 1 s → 401; usada cada hora, a los 90 días + 1 s del ingreso → 401 (el tope de 90 días vale para los cinco roles).
 - **CA-8**: `salir` borra esa sesión y la cookie; ese token → 401; las otras sesiones de Ana siguen. `cerrarOtrasSesiones` deja solo la actual.
 - **CA-9**: `POST` con cookie válida y `Origin` `https://ataque.example` o sin `Origin` → 403 `PROHIBIDO` y nada cambia; un `GET` sin `Origin` funciona. El único origen admitido es la URL del panel de la config.
 
@@ -115,3 +115,4 @@ Ninguna.
   - **PA-3 · Intentos fallidos**: 5 fallos seguidos por celular o 30 por IP en 15 min → espera de 15 min. Descartadas: (b) bloqueo hasta que el administrador lo libere; (c) espera creciente.
   - **PA-4 · Quién crea y administra cuentas**: el administrador crea dueños y cuentas de plataforma y administra a todos; el dueño crea, suspende, reactiva y elimina a su vendedor y le genera enlaces. Descartada: (b) solo el administrador.
   - **PA-5 · Revocar sesiones**: «salir», «cerrar mis otras sesiones» y, para dueño y administrador, «cerrar las sesiones de este usuario». Descartada: (b) lista de sesiones con dispositivo y cierre una por una.
+- 2026-11-30 · **PA-2 (aclaración)**: el tope de 90 días desde el ingreso vale para todos los roles, también administrador y operador (que además se cierran tras 12 h sin uso).

@@ -47,11 +47,12 @@ Código en `packages/contracts/src/acceso.ts` (T1). Prefijo `/api/acceso`. Toda 
 - **Intentos (PA-3)**: ventana de 15 min desde el primer fallo; 5 por celular, 30 por IP; bloqueo de 15 min; clave SHA-256 de `celular:+519…` o `ip:<ip>` (IPv6 por /64). IP = `req.ip` con `trust proxy` = `API_PROXY_CONFIABLE`: sin lista, `X-Forwarded-For` no cuenta.
 - **Tokens**: 32 bytes de `crypto.randomBytes` en base64url (43 caracteres); se guarda SHA-256 en `bytea`; otro formato → 401 o `ENLACE_INVALIDO` sin consultar.
 - **Contraseñas (PA-1)**: argon2id de `@node-rs/argon2`, m = 19456, t = 2, p = 1; NFC antes de contar y de hashear; lista local de comunes comparada en minúsculas.
-- **Sesión (PA-2)**: inactividad de 30 d (dueño, vendedor, repartidor) o 12 h (administrador, operador) y `vence_en` = ingreso + 90 d para todos. Cookie `__Host-sesion=…; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age` hasta `vence_en`; todo 401 la borra con `Max-Age=0`.
+- **Sesión (PA-2)**: inactividad de 30 d (dueño, vendedor, repartidor) o 12 h (administrador, operador) y `vence_en` = ingreso + 90 d para los cinco roles, también administrador y operador (aclaración de PA-2 del 2026-11-30). Cookie `__Host-sesion=…; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age` hasta `vence_en`; todo 401 la borra con `Max-Age=0`.
 - **`Origin`**: todo método distinto de GET, HEAD y OPTIONS (también `ingresar` y `restablecer`) exige el origen exacto de `PANEL_URL`, antes de leer el cuerpo. Los webhooks futuros declararán su excepción en su spec.
 - **Enlaces**: `<PANEL_URL>/restablecer#<token>`, 24 h; crear o generar uno borra los anteriores del usuario; usarlo es `DELETE … RETURNING` y en la misma transacción fija el hash, borra todas las sesiones y el conteo del celular.
 - **Usuarios (PA-4)**: suspender borra sesiones; eliminar borra sesiones y enlaces y deja al usuario invisible (`NO_ENCONTRADO`); a uno mismo → 403; último administrador con `SELECT … FOR UPDATE` de los administradores activos. Un dueño que manda `tiendaId` → 403; el administrador con rol de tienda sin `tiendaId`, o de plataforma con él → 400 de validación.
 - **Logs (CA-19)**: eventos `acceso.ingreso`, `acceso.fallo`, `acceso.bloqueo`, `acceso.restablecimiento`, `acceso.alta` solo con `usuarioId`, `rol` y `motivo`; el filtro de errores de la API no repite la entrada en un 400.
+- **Confirmadas por el orquestador (2026-11-30)**: cuatro decisiones que el arquitecto tomó sin preguntar quedan confirmadas como decisiones técnicas del arquitecto, no de negocio: `ingresar` y `restablecer` exigen `Origin`; un dueño que manda `tiendaId` recibe 403; un enlace nuevo invalida los anteriores; las contraseñas se normalizan a NFC.
 
 ## Riesgos
 
