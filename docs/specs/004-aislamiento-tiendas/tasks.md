@@ -1,0 +1,160 @@
+# 004 · Tareas
+
+<!-- Cada tarea en 6 líneas o menos. Contexto = rutas exactas (y sección) que el agente lee; nada más. -->
+<!-- Todo «Hecho cuando» de una tarea que escribe código incluye `pnpm lint` y `pnpm typecheck` en verde (Kaizen 002, H-7). -->
+<!-- Las pruebas de bloqueo de rol (hook o CI) las ejecuta el orquestador desde la sesión principal, porque ningún rol puede hacer el commit de prueba. El borrado de ramas remotas desechables queda al usuario si la sesión no tiene permiso (Kaizen 002, H-9). -->
+<!-- Las tareas de pruebas visibles del tester piden una prueba por cada punto de entrada de una regla de seguridad (importar y llamar, build y arranque), no solo la del CA literal (003, H-19). -->
+<!-- El código de producción no se acomoda a un fixture: si una prueba necesita algo del entorno, lo da el fixture (003, T15). -->
+<!-- Cada commit lleva `Rol: <rol de la tarea>` y no mezcla roles. Según §4 y el hook: `packages/db`, `packages/aplicacion`, `apps/api` y `apps/worker` los escribe backend; `packages/config` (semgrep, lint, esquemas), `eslint.config.mjs`, `turbo.json`, `package.json` raíz, `pnpm-lock.yaml`, `infra/` y `.github/workflows/` los escribe devops; `tests/**` y `**/test/**` solo tester y adversario. Backend y tester no hacen commit de `pnpm-lock.yaml`: lo regenera devops (T3). -->
+
+| ID | Rol | Modelo · esfuerzo | Depende de | TDD | ADV | ∥ | Estado |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T1 | backend | Sonnet · medium | — | — | — | — | pendiente |
+| T2 | tester | Opus · high | T1 | sí | — | — | pendiente |
+| T3 | devops | Sonnet · medium | T1, T2 | — | — | T4 | pendiente |
+| T4 | devops | Sonnet · medium | T1 | — | — | T3 | pendiente |
+| T5 | tester | Opus · high | T3, T4 | sí | — | T6, T7, T8 | pendiente |
+| T6 | tester | Opus · high | T3, T4 | sí | — | T5, T7, T8 | pendiente |
+| T7 | tester | Opus · high | T3 | sí | — | T5, T6, T8 | pendiente |
+| T8 | tester | Opus · high | T3, T4 | — | — | T5, T6, T7 | pendiente |
+| T9 | devops | Opus · high | T7 | — | — | T10 | pendiente |
+| T10 | backend | Opus · high | T5, T6 | — | — | T9 | pendiente |
+| T11 | backend | Sonnet · medium | T10 | — | — | — | pendiente |
+| T12 | devops | Sonnet · medium | T9, T11 | — | — | — | pendiente |
+| T13 | adversario | Opus · high | T12 | — | sí | — | pendiente |
+| T14 | backend / devops | según el archivo | T13 | — | — | — | pendiente |
+| T15 | adversario | Opus · high | T14 | — | sí | — | condicional |
+| T16 | backend / devops | según el archivo | T15 | — | — | — | condicional |
+| T17 | tester | Opus · high | T14 (o T16) | — | — | — | pendiente |
+| T18 | tester | Opus · high | T17 | — | — | — | pendiente |
+| T19 | arquitecto | Opus · high | T18 | — | — | — | pendiente |
+| T20 | devops | Sonnet · medium | T19 | — | — | — | pendiente |
+| T21 | arquitecto | Opus · high | T19 | — | — | T20 | condicional |
+
+T9 y T10 van en paralelo porque no comparten archivos; si las reglas de T9 marcan una migración de T10, lo resuelve T12 devolviéndolo a backend.
+
+### T1 · Esqueleto de `packages/db` (backend)
+Contexto: `docs/specs/004-aislamiento-tiendas/plan.md` (Archivos, Contratos); `docs/adr/0019-roles-postgres-y-envoltorios.md` (Decisión: Envoltorios); `packages/db/package.json`; `packages/db/src/*.ts`; `packages/config/stryker.config.mjs`
+Hacer: firmas y tipos del contrato en `src/{contexto,envoltorios,tablas}.ts` que lanzan `no implementado`, exportados en `index.ts` (sin quitar aún lo que usa `eco`); scripts `test` (sin base), `test:pg`, `cobertura` (líneas y ramas ≥ 90 por archivo) y `mutantes`; `vitest.pg.config.ts` en serie; `stryker.config.mjs` sobre `src/{envoltorios,contexto,tablas,conexion}.ts` con el runner de `test:pg`, `concurrency: 1`, `break: 80`; devDependencies de Stryker y cobertura
+Hecho cuando: `pnpm --filter @regalos/db build` en verde; `pnpm lint` y `pnpm typecheck` en verde (sin commit de `pnpm-lock.yaml`)
+Escalamientos: —
+
+### T2 · Arnés y paquete de `tests/aislamiento` (tester)
+Contexto: `spec.md` (Criterios: datos inventados; Decisiones); `plan.md` (Contratos: Arnés, Variables); `docs/adr/0019-roles-postgres-y-envoltorios.md` (Políticas); `tests/aislamiento/package.json`; `packages/db/src/tablas.ts`
+Hacer: `packages/db/test/arnes/` (URLs por `esquemaPruebasDb`, comprobar migraciones, aplicar `test/migraciones/0001_notas_prueba.sql` como migrador, sembrar y limpiar como admin); esa migración con `tablaDeTienda`, RLS forzada y las dos políticas; en `tests/aislamiento`: dependencias (`@regalos/db`, `@regalos/config`, `@regalos/aplicacion`, `pg`, `pg-boss`), script `test:pg`, `vitest.config.ts` en serie
+Hecho cuando: el arnés compila y falla con «faltan migraciones» contra una base sin ellas; `pnpm lint` y `pnpm typecheck` en verde (sin commit de `pnpm-lock.yaml`)
+Escalamientos: si el arnés necesita algo de producción que el plan no da, lo reporta
+
+### T3 · Lockfile, esquemas de base y `test:pg` (devops)
+Contexto: `plan.md` (Archivos; Contratos: Variables); `packages/config/src/esquemas.ts`, `src/index.ts`, `eslint-base.mjs`; `turbo.json`; `package.json`
+Hacer: `pnpm-lock.yaml` con los cambios de T1 y T2; `esquemaDb`, `colaUrl` (`DATABASE_URL_COLA`) en worker y migraciones, `esquemaPruebasDb` (app, cola, migrador, admin), valores locales por usuario de ADR 0019; tarea `test:pg` en `turbo.json` y script raíz; `carpetasEnPlataforma` incluye rutas de prueba
+Hecho cuando: `pnpm install --frozen-lockfile` y `pnpm build` en verde; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: —
+
+### T4 · Usuarios de Postgres, Compose y CI 2 (devops)
+Contexto: `docs/adr/0019-roles-postgres-y-envoltorios.md` (Decisión: Usuarios y roles; Pruebas); `plan.md` (Mutation testing); `infra/compose.dev.yml`; `.github/workflows/ci-completo.yml`; `packages/db/package.json` (scripts)
+Hacer: `infra/postgres/usuarios.sh` (los 3 usuarios de login, `pgboss` de `regalos_cola`, revocar `CREATE`/`TEMPORARY` de `PUBLIC`; contraseñas por variable, sin literales que marque gitleaks) montado en el init de Postgres; URL por servicio (migrador, api, worker); en CI 2, servicio `postgres:18` con el script y migraciones en `aislamiento-e2e` y `mutantes`, que corren `test:pg`, `cobertura` y `mutantes` de verdad (arregla la guarda `ls` y falla si hay config y no corrió)
+Hecho cuando: `pnpm dev:docker:limpiar && pnpm dev:docker` crea los usuarios y la API queda sana (el worker puede fallar hasta T11); `actionlint` (o revisión) del workflow sin errores; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si un servicio del job no puede montar el script, lo corre con `psql` tras el checkout
+
+### T5 · Pruebas de envoltorios en rojo (tester)
+Contexto: `spec.md` (CA-1 a CA-8, CA-11 tipo, CA-12 encolar); `plan.md` (Contratos, Riesgos); `packages/db/src/*.ts`; `packages/db/test/arnes/`; `packages/db/test/migrar*.test.ts`
+Hacer: `packages/db/test/*.pg.test.ts`: cada CA por cada envoltorio y punto de entrada (éxito y error, estado de la conexión devuelta al pool, `tx` usado después, 40 simultáneos, constructores con entradas inválidas, log de CA-8 con el logger de 003, 1 y 0 trabajos con `dbParaBoss`); prueba de tipos de `{ tiendaId }`; ajustar `migrar*.test.ts` a los usuarios nuevos
+Hecho cuando: corren y fallan por `no implementado` o por faltar migraciones, no por el arnés; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: —
+
+### T6 · Pruebas de `tests/aislamiento` en rojo (tester)
+Contexto: `spec.md` (CA-1, CA-2, CA-3, CA-6, CA-9, CA-10, CA-12 exportaciones); `plan.md` (Contratos, Decisiones); `docs/adr/0019-roles-postgres-y-envoltorios.md` (Usuarios y roles); `packages/db/test/arnes/`
+Hacer: `co-09.test.ts` con la API pública de `@regalos/db`; `sin-envoltorio.test.ts` como `regalos_app` con `pg` crudo sobre las tres relaciones; `catalogo.test.ts` (`TABLAS_SIN_RLS = []`, falla con el nombre de la tabla); `roles.test.ts` (atributos, membresías, dueños, permisos de `app_publico`); `exportaciones.test.ts`
+Hecho cuando: fallan por la razón esperada (faltan migraciones o envoltorios); `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: —
+
+### T7 · Pruebas de reglas y esquemas en rojo (tester)
+Contexto: `spec.md` (Alcance: semgrep y lint; CA-7 lint, CA-11); `plan.md` (Contratos: Variables; Decisiones: semgrep); `packages/config/test/{semgrep,aislamiento-db}.test.mjs`, `ayuda-herramientas.mjs`, `ayuda-eslint.mjs`; `packages/config/src/esquemas.ts`
+Hacer: `packages/config/test/semgrep-004.test.mjs` con casos en línea por regla nueva (mayúsculas, minúsculas, `ONLY`, comillas, saltos de línea, y su correcto); casos de lint para el constructor de `ContextoTienda` y `enPlataforma` fuera de carpetas; pruebas de los esquemas nuevos
+Hecho cuando: las de reglas fallan porque la regla no existe; las de esquemas pueden salir en verde (los hizo T3 para el arnés); `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: —
+
+### T8 · Escenarios ocultos (tester)
+Contexto: `spec.md` (Escenarios ocultos y mutation testing; Criterios); `plan.md` (Contratos, Riesgos); `packages/db/test/arnes/`
+Hacer: de 3 a 6 escenarios en `docs/specs/004-aislamiento-tiendas/holdout/`, del más dañino al menos (CO-09 primero), contra Postgres real; ninguna otra tarea los lista ni los lee
+Hecho cuando: cada escenario corre con el arnés y falla hoy por falta de implementación
+Escalamientos: —
+
+### T9 · Reglas de semgrep y lint (devops)
+Contexto: `spec.md` (Alcance: semgrep y lint); `plan.md` (Decisiones: semgrep); `packages/config/semgrep/reglas/*.yaml`; `packages/config/semgrep/ejemplos/`; `packages/config/eslint-plugin-regalos/reglas/aislamiento-db.mjs`; pruebas de T7
+Hacer: reglas de migraciones y de código de la spec, cada una con `violacion/` y `correcto/`; el `GRANT … TO regalos_app` actual solo admite la membresía con `INHERIT FALSE`; código excluye `envoltorios.ts` y rutas de prueba; lint del constructor de `ContextoTienda` (`packages/db`, pruebas, `apps/api/src/acceso`)
+Hecho cuando: pruebas de T7 y `packages/config/test` en verde; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si una regla no puede distinguir un caso sin falsos positivos, lo reporta
+
+### T10 · Migraciones y envoltorios (backend)
+Contexto: `plan.md` (Archivos, Contratos, Riesgos); `docs/adr/0019-roles-postgres-y-envoltorios.md` (Decisión); `packages/db/src/*.ts`; `packages/db/migraciones/`
+Hacer: migraciones de roles, `tiendas`, `publico.tiendas_activas` y `cola/0001_permisos.sql` según ADR 0019; `contexto`, `tablas`, `envoltorios` (cliente protegido, comprobación antes del `COMMIT`), `conexion` con `esquemaDb` y sin `process.env`; `migrar.ts` con pg-boss como `regalos_cola`; `index.ts` sin `obtenerDb`, `obtenerPool` ni `urlBase` (ajusta `adaptador-boss.ts` si el `Tx` cambia)
+Hecho cuando: pruebas de T5 y T6 en verde con `test:pg`; `pnpm lint` y `pnpm typecheck` en verde (salvo lo que T11 resuelve en `aplicacion` y `api`)
+Escalamientos: si un permiso de pg-boss exige más que insertar, lo reporta antes de concederlo
+
+### T11 · Eco con `enPlataforma` y worker con `regalos_cola` (backend)
+Contexto: `plan.md` (Archivos); `packages/aplicacion/src/{eco,index}.ts`; `apps/api/src/eco.ts`; `apps/api/package.json`; `apps/worker/src/main.ts`
+Hacer: mover `encolarEco` a `packages/aplicacion/src/plataforma/eco.ts` dentro de `enPlataforma`; borrar `apps/api/src/eco.ts` y su script; el worker conecta pg-boss con `colaUrl`
+Hecho cuando: `pnpm build` en verde; en `pnpm dev:docker` el worker registra `prueba.eco.procesado` para un trabajo encolado con `enPlataforma`; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: —
+
+### T12 · H-6: sin exenciones y todo en verde (devops)
+Contexto: `spec.md` (CA-12); `eslint.config.mjs`
+Hacer: borrar el bloque de exenciones de `eco.ts` y `conexion.ts` (queda solo `adaptador-boss.ts`); correr la suite completa
+Hecho cuando: `pnpm lint`, `pnpm typecheck`, `pnpm reglas`, `pnpm build`, `pnpm test` y `pnpm test:pg` en verde; si algo falla, lo devuelve al rol dueño del archivo sin desactivar reglas
+Escalamientos: —
+
+### T13 · Ronda adversarial 1 (adversario)
+Contexto: `spec.md`; `plan.md` (Contratos, Riesgos); `docs/specs/ATAQUES.md`; luego (caja blanca) `packages/db/src/**`, `packages/db/migraciones/**`, `packages/config/semgrep/reglas/*.yaml`
+Hacer: unas 15 pruebas `*.adv.test.ts` en `packages/db/test`, `tests/aislamiento` o `packages/config/test`: escalada con `SET ROLE`, `tx` que escapa, entrada hostil a los constructores, políticas que evaden semgrep y catálogo, fuga en logs, concurrencia; cada falla con severidad y causa raíz
+Hecho cuando: hallazgos registrados (vía orquestador en `HALLAZGOS.md`); las que pasan quedan como regresión
+Escalamientos: —
+
+### T14 · Correcciones de la ronda 1 (backend / devops)
+Contexto: hallazgos de T13 en `docs/specs/HALLAZGOS.md`; los archivos que nombra cada hallazgo
+Hacer: corregir cada hallazgo en su carpeta (backend: `packages/db`, `apps`; devops: `packages/config`, `infra`, CI); un commit por rol
+Hecho cuando: pruebas de T13 en verde y nada de T5 a T7 en rojo; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si una prueba adversarial parece mal, se escala; no se edita
+
+### T15 · Ronda adversarial 2 (adversario, solo si T13 dejó hallazgos medios o altos)
+Contexto: el de T13 y los hallazgos de T13
+Hacer: hasta 15 pruebas sobre las correcciones y sus alrededores; es la última ronda
+Hecho cuando: hallazgos registrados; las que pasan quedan como regresión
+Escalamientos: —
+
+### T16 · Correcciones de la ronda 2 (backend / devops, si T15 dejó hallazgos)
+Contexto: hallazgos de T15; los archivos que nombra cada uno
+Hacer: como T14
+Hecho cuando: pruebas de T15 en verde; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: —
+
+### T17 · Cobertura y mutantes de `packages/db` (tester)
+Contexto: `spec.md` (Escenarios ocultos y mutation testing); `plan.md` (Mutation testing); `packages/db/src/**`; `packages/db/stryker.config.mjs`
+Hacer: con Postgres de `pnpm dev:docker`, correr `pnpm --filter @regalos/db cobertura` y `mutantes` (y los de `@regalos/config` si su `src/` cambió); matar sobrevivientes con pruebas nuevas; justificar en una línea cada equivalente
+Hecho cuando: cobertura ≥ 90 % por archivo (líneas y ramas) y mutantes muertos ≥ 80 %; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si un mutante solo muere cambiando producción, lo reporta
+
+### T18 · Verificación final (tester)
+Contexto: `spec.md` (Criterios); `docs/specs/004-aislamiento-tiendas/holdout/`; `docs/specs/004-aislamiento-tiendas/resultados.md`
+Hacer: correr los ocultos y toda la suite contra Postgres real (`pnpm dev:docker` y CI 2), verificar cada CA con evidencia (incluido `/api/salud` y el worker con `prueba.eco`), pasar los ocultos a la suite como regresión
+Hecho cuando: cada CA con evidencia en `resultados.md`; ocultos en verde (si fallan con visibles en verde, hallazgo de sobreajuste)
+Escalamientos: —
+
+### T19 · Revisión final (arquitecto, paso 9)
+Contexto: `spec.md`; `plan.md`; `docs/adr/0019-roles-postgres-y-envoltorios.md`; el diff de la rama contra `main`
+Hacer: revisar el cambio completo contra el ADR (roles, políticas, envoltorios, reglas, CI 2 con mutantes reales)
+Hecho cuando: aprobada, o con tareas nuevas en este archivo para lo que falte
+Escalamientos: —
+
+### T20 · Cierre (devops, paso 10)
+Contexto: `docs/specs/_plantilla/cierre.md`; `docs/specs/METRICAS.md`; `docs/specs/ESTADO.md`
+Hacer: PR a `main` en español, CI completo en verde (con los jobs `aislamiento-e2e` y `mutantes` corriendo de verdad), `cierre.md` con métricas (incluye `pnpm dev:docker:limpiar` una vez por volúmenes viejos); fusión según la regla del paso 10
+Hecho cuando: PR fusionado o motivo de no fusión reportado
+Escalamientos: —
+
+### T21 · Ajustar la fábrica (arquitecto, paso 11, si hubo hallazgos medios o altos)
+Contexto: `docs/specs/HALLAZGOS.md` (hallazgos de 004, incluido el job `mutantes` que nunca corrió); `docs/specs/ATAQUES.md`
+Hacer: un cambio en la fábrica por hallazgo medio o alto (plantilla, agente, regla o spec D); ataques nuevos a `ATAQUES.md`
+Hecho cuando: cada hallazgo medio o alto con su cambio o su spec D en el backlog
+Escalamientos: —

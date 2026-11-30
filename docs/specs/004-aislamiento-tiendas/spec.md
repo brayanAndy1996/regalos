@@ -1,5 +1,5 @@
 # 004 · Aislamiento entre tiendas
-Nivel: A · Estado: borrador · Requerimientos: RF-003, RNF-01, CO-09, H-6 · ADR: 0008, 0016
+Nivel: A · Estado: aprobada · Requerimientos: RF-003, RNF-01, CO-09, H-6 · ADR: 0008, 0016, 0019
 
 ## Objetivo
 
@@ -9,7 +9,7 @@ Que Postgres, y no el programa, impida que una tienda lea o escriba datos de otr
 
 - `packages/db`: `enTienda`, `enPlataforma`, `enPublico` (transacción, `SET LOCAL ROLE`, `app.tienda_id`); tipos de marca `ContextoTienda` y `ContextoPlataforma`; `tablaDeTienda()` y `tablaGlobal()`; `conexion.ts` toma la URL de `@regalos/config`.
 - Migraciones: roles `app_tienda`, `app_publico`, `app_plataforma` (NOLOGIN), miembros de `regalos_app` con `INHERIT FALSE`; tabla global `tiendas` (`id` UUID v7, `nombre`, `estado` `activa|suspendida`, `creada_en` timestamptz) con RLS forzada; vista `publico.tiendas_activas (id, nombre)`.
-- Usuarios `regalos_app` y `regalos_migrador` en `infra/` para desarrollo y CI.
+- Usuarios `regalos_app`, `regalos_migrador` y `regalos_cola` en `infra/` para desarrollo y CI.
 - Semgrep de migraciones: siguen las prohibiciones actuales; `GRANT … TO regalos_app` solo admite esa membresía con `INHERIT FALSE`. Se agregan `OWNER TO` hacia roles de la aplicación, `SUPERUSER`/`CREATEROLE`/`INHERIT TRUE`/`WITH ADMIN` en ellos, `ALTER POLICY`, `USING (true)`, `WITH CHECK (true)`, `current_setting('app.tienda_id', true)`, `row_security`, `GRANT … TO PUBLIC` y `ALTER DEFAULT PRIVILEGES` hacia `regalos_app`. Semgrep de código: `SET ROLE`, `RESET ROLE`, `SET LOCAL` y `set_config(` solo en `envoltorios.ts`. Cada regla con ejemplo `violacion/` y `correcto/`.
 - Lint: el constructor de `ContextoTienda` solo se importa en `packages/db`, pruebas y `apps/api/src/acceso` (guard de 005).
 - H-6: borrar el bloque de exenciones de `eco.ts` y `conexion.ts`; retirar `apps/api/src/eco.ts` y conservar su garantía (CA-3 de 001) como prueba con `enPlataforma`.
@@ -21,17 +21,13 @@ Login, sesiones, guards y 404 por HTTP (005); seed (007); tablas de negocio (009
 
 ## Nivel de riesgo
 
-1. Dinero o stock: no · aún no hay precios ni stock.
-2. Datos ajenos: sí · una política mal escrita expone una tienda a otra.
-3. Invisible: sí · quien sufre la fuga no la ve.
-4. Combinaciones o concurrencia: sí · conexiones del pool reutilizadas entre tiendas, API y worker.
-5. Costo externo: no.
+1. Dinero o stock: no. 2. Datos ajenos: sí · una política mal escrita expone una tienda a otra. 3. Invisible: sí · quien sufre la fuga no la ve. 4. Concurrencia: sí · conexiones del pool reutilizadas entre tiendas, API y worker. 5. Costo externo: no.
 
 Resultado → **A**: TDD, ocultos, adversarial, mutantes y revisión final del arquitecto.
 
 ## Criterios de aceptación
 
-Datos inventados: T1 «Florería Rosa» `0192f0a0-0000-7000-8000-000000000001` (activa), T2 «Peluches Amor» `…-000000000002` (suspendida), inexistente `…-000000000099`; una tabla de tienda de prueba (P5) con una fila por tienda.
+Datos inventados: T1 «Florería Rosa» `0192f0a0-0000-7000-8000-000000000001` (activa), T2 «Peluches Amor» `…-000000000002` (suspendida), inexistente `…-000000000099`; tabla de tienda de prueba `notas_prueba` con una fila por tienda.
 
 - **CA-1** (CO-09): `enTienda(T2)` busca por id la fila de T1 → 0 filas sin error, igual que el inexistente; `enTienda(T1)` → 1 fila. En `tiendas`, cada tienda ve solo la suya.
 - **CA-2**: `enTienda(T2)` con `UPDATE` o `DELETE` sobre el id de T1 → 0 filas afectadas, T1 intacta; `INSERT` con `tienda_id` de T1 → `code` `42501`, nada insertado.
@@ -52,28 +48,23 @@ CO-09 a nivel de base (CA-1); por HTTP, en 005.
 
 ## Escenarios ocultos y mutation testing
 
-Ocultos (tester, del más dañino al menos):
-1. T2 lee o escribe datos de T1: filtros amplios, `RETURNING`, `INSERT … SELECT`, subconsultas.
-2. Consulta fuera del envoltorio: conexión cruda, `tx` usado después de terminar, conexión reutilizada.
-3. Rol con permisos de más: membresía heredable, permiso a `PUBLIC`, rol dueño, `app_publico` que escribe.
-4. Tabla nueva sin RLS, sin `FORCE` o con política permisiva que escapa a semgrep y al catálogo.
-5. `app.tienda_id` ausente, vacío o inválido que devuelve filas.
+Ocultos (tester, del más dañino al menos): (1) T2 lee o escribe datos de T1 con filtros amplios, `RETURNING`, `INSERT … SELECT` o subconsultas; (2) consulta fuera del envoltorio: conexión cruda, `tx` usado después de terminar, conexión reutilizada; (3) rol con permisos de más: membresía heredable, permiso a `PUBLIC`, rol dueño, `app_publico` que escribe; (4) tabla sin RLS, sin `FORCE` o con política permisiva que escapa a semgrep y al catálogo; (5) `app.tienda_id` ausente, vacío o inválido que devuelve filas.
 
-Mutation testing: `packages/db/src/` (envoltorios, contextos, tablas, conexión), no lint ni semgrep. Umbral: cobertura ≥ 90 % por archivo, mutantes muertos ≥ 80 %.
+Mutation testing sobre `packages/db/src/` (envoltorios, contextos, tablas, conexión), no lint ni semgrep: cobertura ≥ 90 % por archivo, mutantes muertos ≥ 80 %.
 
 ## Riesgos conocidos
 
-- `regalos_app` es miembro de los tres roles: SQL dentro de un envoltorio podría hacer `SET ROLE app_plataforma` o cambiar `app.tienda_id`; Postgres no lo impide. Mitigación: semgrep de código, SQL armado con texto prohibido y ronda adversarial.
+- `regalos_app` es miembro de los tres roles: SQL dentro de un envoltorio podría hacer `SET ROLE app_plataforma` o cambiar `app.tienda_id`. Mitigación: semgrep, sin SQL armado con texto, comprobación antes del `COMMIT` y ronda adversarial.
 - Cambiar una política exige `DROP`/`ALTER POLICY`, prohibidos: se hace con una spec que enmienda la regla.
 
 ## Preguntas abiertas
 
-1. **`tiendaId` a la sesión**: (a) `set_config('app.tienda_id', $1, true)` parametrizado, con UUID validado en el contexto (recomendada, ADR 0008); (b) `SET LOCAL` armado con texto; (c) un rol por tienda.
-2. **Worker y pg-boss**: (a) el worker usa `enPlataforma` con un contexto de sistema; pg-boss conecta con un usuario `regalos_cola` limitado al esquema `pgboss`, y `app_*` solo insertan trabajos (recomendada); (b) pg-boss con `regalos_app` y permisos directos (rompe CA-10); (c) un rol `app_worker`.
-3. **Postgres real en pruebas**: (a) Postgres 18 en Docker: el de `pnpm dev:docker` en local y un servicio del job en CI 2 (recomendada); (b) Testcontainers; (c) PGlite (roles y RLS limitados).
-4. **Seed de T1/T2**: (a) el arnés los crea y borra en cada corrida; el seed queda en 007 (recomendada); (b) el seed entra aquí.
-5. **Tabla de tienda de prueba**: (a) `notas_prueba` con `tablaDeTienda` en migraciones solo de prueba (recomendada); (b) adelantar `productos` de 009; (c) solo `tiendas`.
+Ninguna.
 
 ## Decisiones del usuario
 
-- AAAA-MM-DD: …
+- 2026-11-30: `tiendaId` a la sesión con `set_config('app.tienda_id', $1, true)` parametrizado y UUID validado al construir el contexto (opción A).
+- 2026-11-30: el worker usa `enPlataforma` con un contexto de sistema; pg-boss conecta como `regalos_cola`, limitado al esquema `pgboss`, y `app_*` solo insertan trabajos (opción A).
+- 2026-11-30: pruebas contra Postgres 18 real en Docker: el de `pnpm dev:docker` en local y un servicio del job en CI 2 (opción A).
+- 2026-11-30: el arnés crea y borra T1 y T2 en cada corrida; el seed queda en 007 (opción A).
+- 2026-11-30: tabla de prueba `notas_prueba`, declarada con `tablaDeTienda` en una migración solo de prueba (opción A).
