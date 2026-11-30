@@ -12,7 +12,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T1 | arquitecto | Opus · high | — | — | — | — | hecha |
 | T2 | backend | Sonnet · medium | T1 | — | — | — | hecha |
-| T3 | devops | Sonnet · medium | T2 | — | — | — | pendiente |
+| T3 | devops | Sonnet · medium | T2 | — | — | — | hecha |
 | T4 | devops | Sonnet · medium | T3 | — | — | T5 a T9 | pendiente |
 | T5 | tester | Opus · high | T3 | sí | — | T4, T6 a T9 | pendiente |
 | T6 | tester | Opus · high | T3 | sí | — | T4, T5, T7 a T9 | pendiente |
@@ -36,6 +36,8 @@
 | T24 | arquitecto | Opus · high | T23 | — | — | — | pendiente |
 
 T5 a T9 van en paralelo: cada una escribe en carpetas de prueba distintas (T5 `packages/db/test` y `tests/aislamiento/test/{catalogo,roles}*`; T6 `packages/aplicacion/test`; T7 `apps/api/test`; T8 `tests/aislamiento/test/http*`, `packages/contracts/test`, `packages/config/test`, `tests/e2e`; T9 `holdout/`). T12 y T13 no comparten archivos.
+
+Avisos de T2 y T3 para el tester: T5 actualiza la lista exacta de `tests/aislamiento/test/exportaciones.test.ts` (CA-12 de 004: `@regalos/db` ahora exporta `enAcceso`, `crearContextoAccesoGlobal` y `contextoAccesoDeTienda`); T8 actualiza las 12 pruebas rojas de `packages/config/test/cargar.test.ts` y `cargar.mut.test.ts` (forma nueva de `ConfigApi` con `panelUrl` y `proxyConfiable`; las variables de error ahora incluyen `PANEL_URL`). Como T4 a T9 corren en paralelo sobre el mismo árbol, cada agente hace el commit solo de sus rutas con `git commit --only -- <rutas>` (nunca `git add .`).
 
 ### T1 · Contrato `acceso` como código (arquitecto)
 Contexto: `spec.md` (Alcance; CA-1, CA-10, CA-13 a CA-17); `plan.md` (Contratos; Decisiones: acceso declarado); `docs/adr/0010-contratos-orpc-zod.md` (Decisión); `packages/contracts/src/*.ts`; `packages/contracts/test/contrato.tipos.test.ts`
