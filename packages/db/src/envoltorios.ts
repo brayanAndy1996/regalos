@@ -234,7 +234,14 @@ function fichar(t: string, salida: Ficha[] = []): Ficha[] {
 
 const SENTENCIAS_VEDADAS = new Set(['reset', 'discard', 'do', 'execute']);
 /** Parámetros que cambian cómo se lee el SQL o la seguridad de la fila. */
-const PARAMETROS_VEDADOS = new Set(['role', 'authorization', 'standard_conforming_strings', 'row_security']);
+const PARAMETROS_VEDADOS = new Set([
+  'role',
+  'authorization',
+  'standard_conforming_strings',
+  'row_security',
+  'client_encoding',
+  'names',
+]);
 
 const esNombre = (f: Ficha | undefined): f is Ficha => f !== undefined && (f.tipo === 'palabra' || f.tipo === 'ident');
 const minuscula = (f: Ficha | undefined): string => (esNombre(f) ? f.valor.toLowerCase() : '');
