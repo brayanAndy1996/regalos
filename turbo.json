@@ -10,6 +10,11 @@
       "cache": false,
       "passThroughEnv": ["ENTORNO", "DATABASE_URL", "DATABASE_URL_COLA", "DATABASE_URL_MIGRADOR", "DATABASE_URL_ADMIN"]
     },
+    "@regalos/tests-aislamiento#test:pg": {
+      "dependsOn": ["^build", "@regalos/db#test:pg"],
+      "cache": false,
+      "passThroughEnv": ["ENTORNO", "DATABASE_URL", "DATABASE_URL_COLA", "DATABASE_URL_MIGRADOR", "DATABASE_URL_ADMIN"]
+    },
     "dev": { "cache": false, "persistent": true }
   }
 }

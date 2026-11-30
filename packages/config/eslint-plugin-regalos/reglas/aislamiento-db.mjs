@@ -7,6 +7,8 @@ import { dentroDe, fuenteDe, rutaDe } from '../util.mjs';
 // Ambos se revisan también por espacio de nombres (`import * as db` → `db.crearContextoTienda`), desestructuración
 // e `import()` dinámico.
 const DENTRO_DE_DB = ['packages/db'];
+// `pgTable` solo se llama en la casa de `tablaDeTienda` y `tablaGlobal`.
+const CASA_DE_PGTABLE = 'packages/db/src/tablas.ts';
 const CONTEXTO_TIENDA_AUTORIZADAS = ['apps/api/src/acceso'];
 const CONEXION = new Set(['obtenerDb', 'obtenerPool', 'cerrarDb', 'urlBase']);
 const PAQUETES_CLIENTE = /^(pg|postgres|drizzle-orm\/(node-postgres|postgres-js|pg-core|pglite)|@neondatabase\/serverless)(\/|$)/;
@@ -69,6 +71,7 @@ export default {
     const opciones = context.options[0] ?? {};
     const autorizadas = [...DENTRO_DE_DB, ...(opciones.carpetasEnPlataforma ?? ['packages/aplicacion/src/plataforma'])];
     const enDb = dentroDe(ruta, DENTRO_DE_DB);
+    const pgTablePermitido = ruta === CASA_DE_PGTABLE;
     const constructorPermitido = enDb || esPrueba(ruta) || dentroDe(ruta, CONTEXTO_TIENDA_AUTORIZADAS);
     const plataformaPermitida = dentroDe(ruta, autorizadas);
     /** Nombres locales de `import * as x from '@regalos/db'`. */
@@ -133,7 +136,7 @@ export default {
         if (deEspacio || esImportDinamicoDeDb(obj)) vigilar(node, propiedadDe(node));
       },
       CallExpression(node) {
-        if (node.callee.type === 'Identifier' && node.callee.name === 'pgTable') {
+        if (node.callee.type === 'Identifier' && node.callee.name === 'pgTable' && !pgTablePermitido) {
           context.report({ node, messageId: 'pgTable' });
         }
         if (
