@@ -153,9 +153,10 @@ jobs:
       - name: Pruebas de aislamiento y E2E (sin base)
         run: pnpm --filter @regalos/tests-aislamiento --filter @regalos/tests-e2e run test
       # Con Postgres 18 real, un paquete tras otro (comparten la base): envoltorios de packages/db, aplicación,
-      # API y tests/aislamiento (escenarios ocultos incluidos). Va con pnpm y no con turbo: turbo no pasa PANEL_URL.
+      # API y tests/aislamiento (escenarios ocultos incluidos). Mismo comando que en local (turbo con --concurrency=1,
+      # PANEL_URL en passThroughEnv de turbo.json): sin carreras entre paquetes sobre la misma base.
       - name: Pruebas contra Postgres real (test:pg)
-        run: pnpm --workspace-concurrency=1 --filter @regalos/db --filter @regalos/aplicacion --filter @regalos/api --filter @regalos/tests-aislamiento run test:pg
+        run: pnpm test:pg
 
   mutantes:
     name: Cobertura y mutation testing (specs A)
