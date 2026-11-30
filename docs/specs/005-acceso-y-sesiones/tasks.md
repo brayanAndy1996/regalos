@@ -13,14 +13,14 @@
 | T1 | arquitecto | Opus · high | — | — | — | — | hecha |
 | T2 | backend | Sonnet · medium | T1 | — | — | — | hecha |
 | T3 | devops | Sonnet · medium | T2 | — | — | — | hecha |
-| T4 | devops | Sonnet · medium | T3 | — | — | T5 a T9 | pendiente |
-| T5 | tester | Opus · high | T3 | sí | — | T4, T6 a T9 | pendiente |
-| T6 | tester | Opus · high | T3 | sí | — | T4, T5, T7 a T9 | pendiente |
-| T7 | tester | Opus · high | T3 | sí | — | T4 a T6, T8, T9 | pendiente |
-| T8 | tester | Opus · high | T3 | sí | — | T4 a T7, T9 | pendiente |
-| T9 | tester | Opus · high | T3 | sí | — | T4 a T8 | pendiente |
-| T5b | tester | Opus · high | T5 | — | — | T9 | pendiente |
-| T9b | tester | Opus · high | T5b, T9 | — | — | — | pendiente |
+| T4 | devops | Sonnet · medium | T3 | — | — | T5 a T9 | hecha |
+| T5 | tester | Opus · high | T3 | sí | — | T4, T6 a T9 | hecha |
+| T6 | tester | Opus · high | T3 | sí | — | T4, T5, T7 a T9 | hecha |
+| T7 | tester | Opus · high | T3 | sí | — | T4 a T6, T8, T9 | hecha |
+| T8 | tester | Opus · high | T3 | sí | — | T4 a T7, T9 | hecha |
+| T9 | tester | Opus · high | T3 | sí | — | T4 a T8 | hecha |
+| T5b | tester | Opus · high | T5 | — | — | T9 | hecha |
+| T9b | tester | Opus · high | T5b, T9 | — | — | — | hecha |
 | T10 | backend | Opus · high | T9b | — | — | — | pendiente |
 | T11 | backend | Opus · high | T6, T10 | — | — | — | pendiente |
 | T12 | backend | Opus · high | T7, T8, T11 | — | — | T13 | pendiente |
