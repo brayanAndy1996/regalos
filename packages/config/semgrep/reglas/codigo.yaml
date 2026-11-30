@@ -9,13 +9,16 @@ rules:
     paths:
       include: ['**/*.ts', '**/*.tsx']
       exclude: ['**/aplicacion/src/inventario/**']
-    pattern-either:
-      - pattern: $DB.insert($T). ...
-      - pattern: $DB.update($T). ...
-      - pattern: $DB.delete($T). ...
-    metavariable-regex:
-      metavariable: $T
-      regex: '^(existencias|reservas|movimientosStock|movimientos_stock)$'
+    # `metavariable-regex` va dentro de `patterns`: suelto junto a `pattern-either`, semgrep lo ignora y marcaba
+    # cualquier `.insert/.update/.delete` (spec 004, T9).
+    patterns:
+      - pattern-either:
+          - pattern: $DB.insert($T). ...
+          - pattern: $DB.update($T). ...
+          - pattern: $DB.delete($T). ...
+      - metavariable-regex:
+          metavariable: $T
+          regex: '^(existencias|reservas|movimientosStock|movimientos_stock)$'
     metadata: { adr: '0013, 0016', ca: 'CA-5' }
 
   - id: stock-solo-servicio-de-reservas-sql
@@ -52,3 +55,25 @@ rules:
       exclude: ['**/docs/**', '**/*.md']
     pattern-regex: '(?i)NEXT_PUBLIC_\w*(SECRET|TOKEN|PASSWORD|PRIVATE|API_?KEY|SERVICE_ROLE)\w*'
     metadata: { adr: '0016', ca: 'CA-5' }
+
+  # Spec 004 · ADR 0019 · Solo los envoltorios cambian el rol y las variables de la sesión.
+  - id: sesion-solo-en-envoltorios
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      `SET ROLE`, `RESET ROLE`, `SET LOCAL`, `SET app.*`, `SET SESSION AUTHORIZATION` y `set_config(` solo van en
+      `packages/db/src/envoltorios.ts`: fuera de ahí permiten saltar de tienda o subir a plataforma. Usa `enTienda`,
+      `enPublico` o `enPlataforma` (ADR 0019).
+    paths:
+      include: ['**/*.ts', '**/*.tsx', '**/*.mts', '**/*.cts', '**/*.js', '**/*.mjs', '**/*.cjs']
+      exclude:
+        - '**/packages/db/src/envoltorios.ts'
+        - '**/test/**'
+        - '**/tests/**'
+    pattern-either:
+      - pattern-regex: '(?i)\b(?:RE)?SET\s+(?:(?:LOCAL|SESSION)\s+)?ROLE\b'
+      - pattern-regex: '(?i)\bSET\s+LOCAL\b'
+      - pattern-regex: '(?i)\bSET\s+(?:SESSION\s+)?"?app\.'
+      - pattern-regex: '(?i)\b(?:RE)?SET\s+SESSION\s+AUTHORIZATION\b'
+      - pattern-regex: '(?i)\bset_config\s*\('
+    metadata: { adr: '0019', spec: '004' }

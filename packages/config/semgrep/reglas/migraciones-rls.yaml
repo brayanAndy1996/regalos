@@ -5,7 +5,8 @@ rules:
     severity: ERROR
     message: >-
       Esta migración debilita el aislamiento por tienda (RLS). Prohibido: DISABLE ROW LEVEL SECURITY,
-      NO FORCE ROW LEVEL SECURITY, BYPASSRLS, DROP POLICY, SECURITY DEFINER y GRANT ... TO regalos_app (ADR 0008).
+      NO FORCE ROW LEVEL SECURITY, BYPASSRLS, DROP POLICY y SECURITY DEFINER (ADR 0008). Los permisos a `regalos_app`
+      los revisa `permisos-regalos-app-solo-membresia`.
     paths:
       include: ['**/migraciones/**/*.sql']
     pattern-either:
@@ -14,7 +15,6 @@ rules:
       - pattern-regex: '(?i)(?<![A-Za-z_])BYPASSRLS\b'
       - pattern-regex: '(?i)\bDROP\s+POLICY\b'
       - pattern-regex: '(?i)\bSECURITY\s+DEFINER\b'
-      - pattern-regex: '(?i)\bGRANT\b[^;]*\bTO\b[^;]*\bregalos_app\b'
     metadata: { adr: '0008, 0016', ca: 'CA-5' }
 
   - id: rls-forzar-al-habilitar
@@ -27,3 +27,46 @@ rules:
       include: ['**/migraciones/**/*.sql']
     pattern-regex: '(?is)ALTER\s+TABLE\s+(?:ONLY\s+)?(\S+)\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY\s*;(?!.*?ALTER\s+TABLE\s+(?:ONLY\s+)?\1\s+FORCE\s+ROW\s+LEVEL\s+SECURITY)'
     metadata: { adr: '0008, 0016', ca: 'CA-5' }
+
+  # Spec 004 · Las políticas no se cambian en sitio ni se escriben permisivas.
+  - id: rls-sin-alter-policy
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Prohibido `ALTER POLICY` en migraciones: cambiar una política exige una spec que enmiende la regla (ADR 0019).
+    paths:
+      include: ['**/migraciones/**/*.sql']
+    pattern-regex: '(?i)\bALTER\s+POLICY\b'
+    metadata: { adr: '0008, 0019', spec: '004' }
+
+  - id: rls-politica-permisiva
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Política permisiva: `USING (true)` o `WITH CHECK (true)` deja ver o escribir las filas de todas las tiendas.
+      Filtra por `tienda_id = current_setting('app.tienda_id')::uuid` (ADR 0019).
+    paths:
+      include: ['**/migraciones/**/*.sql']
+    pattern-regex: '(?i)\b(?:USING|WITH\s+CHECK)\s*(?:\(\s*)+(?:true|''t(?:rue)?''|\d+\s*=\s*\d+)(?:\s*::\s*bool(?:ean)?)?\s*\)'
+    metadata: { adr: '0008, 0019', spec: '004' }
+
+  - id: rls-tienda-id-obligatorio
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      `current_setting('app.tienda_id', true)` devuelve vacío o NULL sin sesión de tienda y oculta el error: usa la forma
+      de un solo argumento, que falla cuando falta la variable (CA-4, ADR 0019).
+    paths:
+      include: ['**/migraciones/**/*.sql']
+    pattern-regex: '(?i)\bcurrent_setting\s*\(\s*''app\.tienda_id''[^,)]*,\s*(?!false\s*\))'
+    metadata: { adr: '0019', spec: '004' }
+
+  - id: rls-sin-row-security
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Prohibido tocar `row_security` en migraciones (sesión, rol, base o `set_config`): apagarlo salta las políticas (ADR 0008).
+    paths:
+      include: ['**/migraciones/**/*.sql']
+    pattern-regex: '(?i)\brow_security\b'
+    metadata: { adr: '0008, 0019', spec: '004' }
