@@ -38,7 +38,9 @@
 | T16a | arquitecto | Opus · high | T15 | — | — | T16b | hecha |
 | T16b | backend | Opus · high | T15 | — | — | T16a | hecha |
 | T16 | backend / devops | según el archivo | T16a, T16b | — | — | — | hecha |
-| T17 | adversario | Opus · high | T16 | — | sí | — | pendiente |
+| T17 | adversario | Opus · high | T16 | — | sí | — | hecha |
+| T18a | backend | Opus · high | T17 | — | — | T18b | pendiente |
+| T18b | arquitecto | Opus · high | T17 | — | — | T18a | pendiente |
 | T18 | backend / devops | según el archivo | T17 | — | — | — | pendiente |
 | T19 | tester | Opus · high | T16 (o T18) | — | — | — | pendiente |
 | T20 | devops | Sonnet · medium | T19 | — | — | — | pendiente |
@@ -223,6 +225,18 @@ Escalamientos: si una prueba adversarial parece mal, se escala; no se edita
 Contexto: el de T15 y los hallazgos de T15
 Hacer: hasta 15 pruebas sobre las correcciones y sus alrededores; es la última ronda
 Hecho cuando: hallazgos registrados; las que pasan quedan como regresión
+Escalamientos: —
+
+### T18a · Correcciones de la ronda 2 en aplicación y API (backend)
+Contexto: `apps/api/test/ronda2.adv2.pg.test.ts` (ADV2-1, 2, 3, 4, 14); `HALLAZGOS.md` (H-42 a H-45); `packages/aplicacion/src/acceso/{ingresar,sesiones,intentos}.ts`; `apps/api/src/**` (parser y límite de cuerpo)
+Hacer: (1) ADV2-2: `cambiarContrasena` revalida en la misma transacción que el hash sigue siendo el verificado, y se revisa toda función que comprueba una credencial y luego escribe en otra transacción; (2) ADV2-3/4: orden de bloqueo fijo (IP y celular en el mismo orden al reservar y al crear la sesión; documentarlo en el código) y que `reservarIntento` no tome como bloqueo la fila que otro ingreso correcto borró; (3) ADV2-14: límite de cuerpo de 100 KB y tipo de contenido aceptado (solo JSON) antes de leer el cuerpo, para toda ruta pública (413 o 415 sin leerlo entero); (4) ADV2-1 en parte: la revalidación de `ingresar` mira también `estado = 'activo'`
+Hecho cuando: las pruebas ADV2-2, 3, 4 y 14 en verde (las de concurrencia en 10 corridas seguidas) y la parte de estado de ADV2-1; `test:pg` de aplicación y API en verde; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si algo exige tocar la migración o los permisos de `app_acceso`, lo reporta antes
+
+### T18b · Contrato y riesgos conocidos (arquitecto)
+Contexto: `packages/contracts/src/acceso.ts` (`textoLibre`, `Contrasena`); ADR 0021; `spec.md` (Riesgos conocidos); `HALLAZGOS.md` (H-45 a H-47)
+Hacer: (1) ADV2-6: `textoLibre` y `Contrasena` rechazan cadenas con sustitutos UTF-16 sueltos (`isWellFormed`), con mensaje que no repite la entrada, y el ADR 0021 lo recoge; (2) en «Riesgos conocidos» de la spec: `cerrarSesiones` durante un ingreso en curso deja una sesión hasta su vigencia o hasta el siguiente cierre (ADV2-1), y el formato de `celular` solo lo garantiza la aplicación (ADV2-10)
+Hecho cuando: ADV2-6 en verde; `pnpm --filter @regalos/contracts test` en verde; `pnpm lint` y `pnpm typecheck` en verde
 Escalamientos: —
 
 ### T18 · Correcciones de la ronda 2 (backend / devops, si T17 dejó hallazgos)
