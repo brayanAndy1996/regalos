@@ -1,7 +1,7 @@
 // Tablas globales del acceso (spec 005, plan «Contratos»). Las políticas, `FORCE ROW LEVEL SECURITY` y los
 // permisos de `app_acceso` van en SQL a mano (migración 0003, ADR 0020); aquí solo la forma de las tablas.
 import { sql } from 'drizzle-orm';
-import { check, customType, integer, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { check, customType, index, integer, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { tablaGlobal } from './tablas.js';
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
@@ -21,7 +21,7 @@ export const usuarios = tablaGlobal(
     nombre: text('nombre').notNull(),
     celular: text('celular').notNull(),
     hash_contrasena: text('hash_contrasena'),
-    estado: text('estado', { enum: ['activo', 'suspendido', 'eliminado'] }).notNull(),
+    estado: text('estado', { enum: ['activo', 'suspendido', 'eliminado'] }).notNull().default('activo'),
     creado_en: marca('creado_en').notNull(),
     actualizado_en: marca('actualizado_en').notNull(),
   },
@@ -57,6 +57,7 @@ export const sesiones = tablaGlobal(
   },
   (t) => [
     uniqueIndex('sesiones_token_hash_uq').on(t.token_hash),
+    index('sesiones_usuario_id_idx').on(t.usuario_id),
     check('sesiones_vence_check', sql`${t.vence_inactividad_en} <= ${t.vence_en}`),
   ],
 );
@@ -84,6 +85,7 @@ export const enlaces_acceso = tablaGlobal(
   },
   (t) => [
     uniqueIndex('enlaces_acceso_token_hash_uq').on(t.token_hash),
+    index('enlaces_acceso_usuario_id_idx').on(t.usuario_id),
     check('enlaces_acceso_tipo_check', sql`${t.tipo} IN ('activacion', 'restablecimiento')`),
   ],
 );

@@ -43,6 +43,36 @@ export function crearContextoPlataforma(origen: unknown): ContextoPlataforma {
   return ctx as ContextoPlataforma;
 }
 
+/** Contexto del acceso (ADR 0020): global (ingreso, validación, administrador) o de una tienda (dueño sobre su vendedor). */
+export type ContextoAcceso = (
+  | { readonly alcance: 'global' }
+  | { readonly alcance: 'tienda'; readonly tiendaId: string }
+) &
+  Marca<'acceso'>;
+
+const deAcceso = new WeakSet<object>();
+
+/** Contexto de alcance global. Solo en `packages/aplicacion/src/acceso` y `packages/db`. */
+export function crearContextoAccesoGlobal(): ContextoAcceso {
+  const ctx = Object.freeze({ alcance: 'global' as const });
+  deAcceso.add(ctx);
+  return ctx as ContextoAcceso;
+}
+
+/** Contexto de alcance de tienda; la tienda sale de un `ContextoTienda` ya construido por el guard, o `ErrorContexto`. */
+export function contextoAccesoDeTienda(ctx: ContextoTienda): ContextoAcceso {
+  const tiendaId = tiendaDe(ctx);
+  const acceso = Object.freeze({ alcance: 'tienda' as const, tiendaId });
+  deAcceso.add(acceso);
+  return acceso as ContextoAcceso;
+}
+
+/** Alcance y tienda (`null` en el global) de un contexto construido aquí, o `ErrorContexto`. Interno del paquete. */
+export function alcanceDe(ctx: ContextoAcceso): { alcance: 'global' | 'tienda'; tiendaId: string | null } {
+  if (typeof ctx !== 'object' || ctx === null || !deAcceso.has(ctx)) throw new ErrorContexto('contexto de acceso inválido');
+  return ctx.alcance === 'global' ? { alcance: 'global', tiendaId: null } : { alcance: 'tienda', tiendaId: ctx.tiendaId };
+}
+
 /** Tienda de un contexto construido con `crearContextoTienda`, o `ErrorContexto`. Interno del paquete. */
 export function tiendaDe(ctx: ContextoTienda): string {
   if (typeof ctx !== 'object' || ctx === null || !deTienda.has(ctx)) throw new ErrorContexto('contexto de tienda inválido');

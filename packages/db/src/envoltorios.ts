@@ -4,23 +4,28 @@ import { poolPrivado, type Tx } from './conexion.js';
 import {
   ContextoAlterado,
   TransaccionTerminada,
+  alcanceDe,
   comprobarPlataforma,
   tiendaDe,
+  type ContextoAcceso,
   type ContextoPlataforma,
   type ContextoTienda,
-  type Marca,
 } from './contexto.js';
 
 // Único archivo que usa `SET LOCAL ROLE` y `set_config` (ADR 0019).
 
-type Rol = 'app_tienda' | 'app_plataforma' | 'app_publico';
-type Ambito = 'tienda' | 'plataforma' | 'publico';
+type Rol = 'app_tienda' | 'app_plataforma' | 'app_publico' | 'app_acceso';
+type Ambito = 'tienda' | 'plataforma' | 'publico' | 'acceso' | 'acceso-tienda';
+
+/** UUID nulo que el alcance global fija en `app.tienda_id`: ninguna política falla por parámetro ausente y ninguna tienda coincide (ADR 0020). */
+const TIENDA_NULA = '00000000-0000-0000-0000-000000000000';
 
 /** El rol va como literal fijo de una lista cerrada: nunca se arma con texto de afuera. */
 const CAMBIAR_ROL: Record<Rol, string> = {
   app_tienda: 'SET LOCAL ROLE app_tienda',
   app_plataforma: 'SET LOCAL ROLE app_plataforma',
   app_publico: 'SET LOCAL ROLE app_publico',
+  app_acceso: 'SET LOCAL ROLE app_acceso',
 };
 
 /** Además devuelve el inicio de la transacción (en segundos, sin depender de la zona): la identifica al cerrar. */
@@ -448,27 +453,9 @@ export async function enPublico<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
   return envolver('app_publico', 'publico', '', fn);
 }
 
-/** Contexto del acceso (ADR 0020): global (ingreso, validación, administrador) o de una tienda (dueño sobre su vendedor). */
-export type ContextoAcceso = (
-  | { readonly alcance: 'global' }
-  | { readonly alcance: 'tienda'; readonly tiendaId: string }
-) &
-  Marca<'acceso'>;
-
-/** Contexto de alcance global. Solo en `packages/aplicacion/src/acceso` y `packages/db`. */
-export function crearContextoAccesoGlobal(): ContextoAcceso {
-  throw new Error('no implementado');
-}
-
-/** Contexto de alcance de tienda; la tienda sale de un `ContextoTienda` ya construido por el guard. */
-export function contextoAccesoDeTienda(ctx: ContextoTienda): ContextoAcceso {
-  void ctx;
-  throw new Error('no implementado');
-}
-
 /** Envoltorio del acceso: `SET LOCAL ROLE app_acceso` con los mismos pasos que los demás (ADR 0019 y 0020). */
 export async function enAcceso<T>(ctx: ContextoAcceso, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  void ctx;
-  void fn;
-  throw new Error('no implementado');
+  const { alcance, tiendaId } = alcanceDe(ctx);
+  if (alcance === 'global') return envolver('app_acceso', 'acceso', TIENDA_NULA, fn);
+  return envolver('app_acceso', 'acceso-tienda', tiendaId ?? '', fn);
 }
