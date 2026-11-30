@@ -2,6 +2,7 @@
 
 - Estado: **aceptado** (T16a de la spec 005, arquitecto; corrige H-39 y H-40 de la ronda adversarial 1)
 - Fecha: 2026-11-30 · Spec: 005-acceso-y-sesiones · Complementa: ADR 0010 (no lo reemplaza)
+- Ampliado: 2026-11-30 (T18b, arquitecto; corrige H-46 de la ronda adversarial 2): Unicode bien formado, ver «Ampliación: sustitutos UTF-16 sueltos»
 
 ## Contexto
 
@@ -35,3 +36,32 @@ La validación de entrada es del contrato (ADR 0010): lo que el contrato admite,
 - Los tipos exportados no cambian (`string`); los clientes no se rompen.
 - Los caracteres de formato (`\p{Cf}`, como los de ancho cero) siguen permitidos: no rompen la base. Si un día molestan en la interfaz, se decide en su spec.
 - Una spec que agregue texto libre al contrato y no use `textoLibre` es un hallazgo de revisión (no hay regla automática que lo compruebe todavía).
+
+## Ampliación: sustitutos UTF-16 sueltos (T18b, H-46)
+
+### Contexto
+
+La ronda adversarial 2 (T17, ADV2-6) mandó un sustituto UTF-16 suelto (por ejemplo U+D800 sin su pareja) en el `nombre` de `usuarios.crear` y en la contraseña de `restablecer`. JSON lo admite (`"\ud800"`), zod lo deja pasar y, al codificarse en UTF-8 para Postgres o para argon2, se vuelve U+FFFD sin avisar: el nombre se guarda distinto de lo enviado y dos contraseñas distintas (`…\uD800…` y `…\uDBFF…`) dan el mismo hash.
+
+### Opciones
+
+| Opción | A favor | En contra |
+| --- | --- | --- |
+| **A · El contrato rechaza las cadenas mal formadas en `textoLibre` y en `Contrasena` (400, mensaje fijo)** | Mismo lugar que la decisión de arriba; ninguna capa de abajo recibe algo que no pueda codificar; no se pierde información | Una contraseña con un sustituto suelto deja de ser aceptable (ningún teclado la produce) |
+| B · Reemplazar el sustituto por U+FFFD en el contrato (`toWellFormed`) | Nunca da 400 | Es justo la pérdida silenciosa que se quiere evitar: sigue igualando contraseñas distintas |
+| C · Validar en cada caso de uso | No toca el contrato | Se repite y se olvida (como H-39) |
+
+### Decisión
+
+**Opción A.** En `packages/contracts/src/acceso.ts`, `bienFormado(texto)` comprueba que no haya ningún sustituto suelto con `/\p{Cs}/u` (con la bandera `u` un par válido es un solo punto de código y no coincide). Equivale a `!texto.isWellFormed()`, que no se usa porque es ES2024 y la `lib` del monorepo es ES2023, y porque la expresión corre igual en los clientes que validan con el contrato (panel y app), como ya lo hace `\p{Cc}`.
+
+- `textoLibre`: se rechaza con el mismo mensaje fijo de los caracteres de control («El texto tiene caracteres no permitidos.»).
+- `Contrasena`: se rechaza antes de normalizar a NFC, con «La contraseña tiene caracteres no permitidos.». PA-1 sigue: «cualquier carácter» es cualquier carácter Unicode; un sustituto suelto no es un carácter.
+- Ningún mensaje repite la entrada (CA-19).
+
+### Consecuencias
+
+- ADV2-6 da 400 en `usuarios.crear` y en `restablecer`; nunca se guarda un U+FFFD ni se iguala un hash.
+- `ingresar` y `cambiarContrasena` también usan `Contrasena`: una contraseña mal formada da 400 de validación antes del caso de uso, igual que una de más de 128 caracteres. No revela si la cuenta existe (no depende de ella) y no cuenta como intento fallido.
+- Los tipos exportados y el esquema OpenAPI no cambian (es un `refine`/`transform` sobre `string`).
+- El token de `restablecer` y el celular de `ingresar` siguen sin esta regla: el token se compara por su hash y uno mal formado no coincide; el celular malformado sigue el camino del hash ficticio (CA-2).

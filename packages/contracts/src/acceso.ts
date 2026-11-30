@@ -57,19 +57,38 @@ export const CelularNormalizado = z.string().regex(/^\+519\d{8}$/);
 
 // ── Contraseña ─────────────────────────────────────────────────────────
 
+/**
+ * Sustituto UTF-16 suelto (U+D800 a U+DFFF sin su pareja): con la bandera `u`, un par
+ * válido es un solo punto de código y no coincide. Equivale a `!texto.isWellFormed()`
+ * (ES2024, fuera de la `lib` ES2023 del monorepo); la expresión corre igual en los
+ * clientes que validan con este contrato (ADR 0021).
+ */
+const SUSTITUTO_SUELTO = /\p{Cs}/u;
+
+/** `true` si la cadena es Unicode bien formado: se puede codificar en UTF-8 sin perder nada. */
+function bienFormado(texto: string): boolean {
+  return !SUSTITUTO_SUELTO.test(texto);
+}
+
 export const LARGO_MINIMO_CONTRASENA = 8;
 export const LARGO_MAXIMO_CONTRASENA = 128;
 
 /**
- * Contraseña de entrada (PA-1): cualquier carácter; se normaliza a NFC y se
- * cuentan puntos de código. Más de 128 → 400 de validación, sin llegar a
- * argon2. El tope de 512 unidades corta antes de normalizar. El mínimo y la
- * lista de comunes los revisa el caso de uso (`CONTRASENA_DEBIL`).
+ * Contraseña de entrada (PA-1): cualquier carácter Unicode; se normaliza a NFC y
+ * se cuentan puntos de código. Más de 128 → 400 de validación, sin llegar a
+ * argon2. El tope de 512 unidades corta antes de normalizar. Una cadena mal
+ * formada (sustituto UTF-16 suelto) → 400: al codificarla en UTF-8 se volvería
+ * U+FFFD y dos contraseñas distintas darían el mismo hash (ADR 0021, H-46).
+ * El mínimo y la lista de comunes los revisa el caso de uso (`CONTRASENA_DEBIL`).
  */
 export const Contrasena = z
   .string()
   .max(512)
   .transform((texto, ctx) => {
+    if (!bienFormado(texto)) {
+      ctx.addIssue({ code: 'custom', message: 'La contraseña tiene caracteres no permitidos.' });
+      return z.NEVER;
+    }
     const nfc = texto.normalize('NFC');
     if ([...nfc].length > LARGO_MAXIMO_CONTRASENA) {
       ctx.addIssue({ code: 'custom', message: 'La contraseña es demasiado larga.' });
@@ -91,9 +110,11 @@ export const Uuid = z.uuid().toLowerCase();
 const CONTROL = /\p{Cc}/u;
 
 /**
- * Texto libre del contrato: sin espacios al borde, entre 1 y `largoMaximo` caracteres y
- * sin caracteres de control (NUL incluido) → 400 de validación, no 500 de la base (H-40).
- * El mensaje no repite la entrada. No aplica a la contraseña (PA-1: cualquier carácter).
+ * Texto libre del contrato: sin espacios al borde, entre 1 y `largoMaximo` caracteres,
+ * sin caracteres de control (NUL incluido) → 400 de validación, no 500 de la base (H-40),
+ * y Unicode bien formado (sin sustitutos sueltos) → 400, no un U+FFFD guardado en
+ * silencio (H-46). El mensaje no repite la entrada. La contraseña no usa este esquema
+ * (PA-1: cualquier carácter), pero también exige Unicode bien formado.
  */
 export function textoLibre(largoMaximo: number) {
   return z
@@ -101,7 +122,9 @@ export function textoLibre(largoMaximo: number) {
     .trim()
     .min(1)
     .max(largoMaximo)
-    .refine((texto) => !CONTROL.test(texto), { message: 'El texto tiene caracteres no permitidos.' });
+    .refine((texto) => !CONTROL.test(texto) && bienFormado(texto), {
+      message: 'El texto tiene caracteres no permitidos.',
+    });
 }
 
 // ── Usuarios ───────────────────────────────────────────────────────────
