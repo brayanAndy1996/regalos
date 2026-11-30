@@ -10,7 +10,7 @@
 
 | ID | Rol | Modelo · esfuerzo | Depende de | TDD | ADV | ∥ | Estado |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T1 | arquitecto | Opus · high | — | — | — | — | pendiente |
+| T1 | arquitecto | Opus · high | — | — | — | — | hecha |
 | T2 | backend | Sonnet · medium | T1 | — | — | — | pendiente |
 | T3 | devops | Sonnet · medium | T2 | — | — | — | pendiente |
 | T4 | devops | Sonnet · medium | T3 | — | — | T5 a T9 | pendiente |
