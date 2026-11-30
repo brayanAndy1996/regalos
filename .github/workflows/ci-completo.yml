@@ -119,6 +119,9 @@ jobs:
     if: needs.cambios.outputs.codigo == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      # Origen del panel para los enlaces de acceso y la CORS de la API (spec 005, PANEL_URL).
+      PANEL_URL: http://localhost:3001
     services:
       postgres:
         image: postgres:18-alpine
@@ -143,15 +146,16 @@ jobs:
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
       - name: Compilar lo que usan las pruebas
-        run: pnpm --filter @regalos/db... --filter @regalos/tests-aislamiento... build
+        run: pnpm --filter @regalos/db... --filter @regalos/aplicacion... --filter @regalos/api... --filter @regalos/tests-aislamiento... build
       - name: Usuarios y migraciones de Postgres
         uses: ./.github/actions/preparar-postgres
       # Sin base: pruebas de siempre. tests/e2e aún no tiene pruebas (--passWithNoTests).
       - name: Pruebas de aislamiento y E2E (sin base)
         run: pnpm --filter @regalos/tests-aislamiento --filter @regalos/tests-e2e run test
-      # Con Postgres 18 real: envoltorios de packages/db y tests/aislamiento (escenarios ocultos incluidos).
+      # Con Postgres 18 real, un paquete tras otro (comparten la base): envoltorios de packages/db, aplicación,
+      # API y tests/aislamiento (escenarios ocultos incluidos). Va con pnpm y no con turbo: turbo no pasa PANEL_URL.
       - name: Pruebas contra Postgres real (test:pg)
-        run: pnpm test:pg
+        run: pnpm --workspace-concurrency=1 --filter @regalos/db --filter @regalos/aplicacion --filter @regalos/api --filter @regalos/tests-aislamiento run test:pg
 
   mutantes:
     name: Cobertura y mutation testing (specs A)
@@ -160,6 +164,9 @@ jobs:
     runs-on: ubuntu-latest
     # 58 min medidos solo para packages/db (local, concurrency 1); el límite cubre el doble con config y las coberturas.
     timeout-minutes: 150
+    env:
+      # Igual que aislamiento-e2e: la API de 005 lee PANEL_URL al arrancar sus pruebas de Postgres.
+      PANEL_URL: http://localhost:3001
     services:
       postgres:
         image: postgres:18-alpine
@@ -199,7 +206,7 @@ jobs:
           echo "GITLEAKS_DIR=$RUNNER_TEMP/gitleaks" >> "$GITHUB_ENV"
           echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH" # las pruebas buscan gitleaks en el PATH
       - name: Compilar lo que usan las pruebas
-        run: pnpm --filter @regalos/db... --filter @regalos/config... build
+        run: pnpm --filter @regalos/db... --filter @regalos/config... --filter @regalos/aplicacion... --filter @regalos/api... build
       - name: Usuarios y migraciones de Postgres
         uses: ./.github/actions/preparar-postgres
       # Cobertura (líneas y ramas >= 90 por archivo) y Stryker (break 80) en cada paquete con stryker.config.mjs.
