@@ -2,7 +2,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
 import { conCliente, limpiarBase, prepararBase } from './arnes/index.js';
-import { cerrarDb, type Tx } from '../src/index.js';
+import { ContextoAlterado, cerrarDb, type Tx } from '../src/index.js';
 
 /**
  * Prepara la base con el arnés antes de cada prueba (o una vez) y al final cierra el pool y limpia.
@@ -46,6 +46,17 @@ export function codigoPg(e: unknown): string | undefined {
 /** `true` si el error, o algún eslabón de su cadena, es instancia de `clase`. */
 export function hayEnCadena(e: unknown, clase: abstract new (...args: never[]) => unknown): boolean {
   return cadena(e).some((x) => x instanceof clase);
+}
+
+/** Mensaje fijo de `ContextoAlterado` cuando la función intenta cambiar el rol o el contexto de la sesión (sin SQL ni valores). */
+export const MENSAJE_SESION_ALTERADA = 'el rol o el contexto de la sesión cambiaron dentro del envoltorio';
+
+/**
+ * La guarda rechazó la sentencia antes de que llegara a Postgres: el error es `ContextoAlterado` con el mensaje fijo,
+ * sin el SQL, sin valores y sin `cause` de Postgres (nada que filtre ids de tienda).
+ */
+export function esSesionAlterada(e: unknown): boolean {
+  return e instanceof ContextoAlterado && e.message === MENSAJE_SESION_ALTERADA && (e as { cause?: unknown }).cause === undefined;
 }
 
 /** Corre una promesa que debe fallar y devuelve el error (falla la prueba si se cumple). */

@@ -14,7 +14,7 @@ import {
   type Tx,
 } from '../src/index.js';
 import { NOTA_T1, NOTA_T2, T1, T2, hayBase, urlDe } from './arnes/index.js';
-import { codigoPg, estado, fallo, filas, notasComoAdmin, usarBase } from './ayuda.js';
+import { codigoPg, esSesionAlterada, estado, fallo, filas, notasComoAdmin, usarBase } from './ayuda.js';
 
 const conBase = await hayBase();
 
@@ -93,7 +93,9 @@ describe.skipIf(!conBase)('T13 · ronda adversarial 1 (Postgres real)', () => {
       });
     });
 
-    it('cambiar de rol a uno no autorizado (migrador, vistas, cola, superusuario) → 42501 sin datos', async () => {
+    // Desde T17b la guarda rechaza el cambio de rol antes de que llegue a Postgres: ya no hay `42501`, hay
+    // `ContextoAlterado` con mensaje fijo. Lo que se prueba sigue igual: no se filtra ningún dato y el rol no cambia.
+    it('cambiar de rol a uno no autorizado (migrador, vistas, cola, superusuario) → ContextoAlterado sin datos', async () => {
       const intentos = [
         sql`SET LOCAL ROLE regalos_migrador`,
         sql`SET ROLE regalos_vistas`,
@@ -102,24 +104,33 @@ describe.skipIf(!conBase)('T13 · ronda adversarial 1 (Postgres real)', () => {
         sql`SET LOCAL SESSION AUTHORIZATION regalos_migrador`,
       ];
       for (const intento of intentos) {
+        let leido: unknown[] = [];
         const e = await fallo(
           enTienda(ctx(T2.id), async (tx) => {
             await tx.execute(intento);
-            return filas(tx, sql`SELECT texto FROM public.notas_prueba`);
+            leido = await filas(tx, sql`SELECT texto FROM public.notas_prueba`);
+            return leido;
           }),
         );
-        expect(codigoPg(e), String(e)).toBe('42501');
+        expect(esSesionAlterada(e), String(e)).toBe(true);
+        expect(leido, 'la lectura posterior no debió ejecutarse').toEqual([]);
+        expect(String(e)).not.toMatch(/regalos|ROLE|AUTHORIZATION/i);
       }
+      expect((await notasComoAdmin()).map((n) => n.id)).toEqual([NOTA_T1.id, NOTA_T2.id]);
     });
 
-    it('RESET ROLE deja a regalos_app sin permisos: 42501 al leer, nunca filas', async () => {
+    it('RESET ROLE no llega a Postgres: ContextoAlterado y ninguna fila leída', async () => {
+      let leido: unknown[] = [];
       const e = await fallo(
         enTienda(ctx(T2.id), async (tx) => {
           await tx.execute(sql`RESET ROLE`);
-          return filas(tx, sql`SELECT texto FROM public.notas_prueba`);
+          leido = await filas(tx, sql`SELECT texto FROM public.notas_prueba`);
+          return leido;
         }),
       );
-      expect(codigoPg(e)).toBe('42501');
+      expect(esSesionAlterada(e), String(e)).toBe(true);
+      expect(leido).toEqual([]);
+      expect((await notasComoAdmin()).map((n) => n.id)).toEqual([NOTA_T1.id, NOTA_T2.id]);
     });
 
     it('ni app_tienda ni app_publico crean tablas temporales (que tapen `notas_prueba` para la conexión siguiente)', async () => {

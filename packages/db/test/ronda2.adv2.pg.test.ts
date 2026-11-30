@@ -6,7 +6,7 @@ import { PgBoss } from 'pg-boss';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { crearContextoPlataforma, crearContextoTienda, dbParaBoss, enPlataforma, enTienda, type Tx } from '../src/index.js';
 import { NOTA_T1, NOTA_T2, T1, T2, conCliente, hayBase, urlDe } from './arnes/index.js';
-import { NOTA_NUEVA, codigoPg, fallo, filas, notasComoAdmin, usarBase } from './ayuda.js';
+import { NOTA_NUEVA, codigoPg, esSesionAlterada, fallo, filas, notasComoAdmin, usarBase } from './ayuda.js';
 
 const conBase = await hayBase();
 
@@ -202,24 +202,46 @@ describe.skipIf(!conBase)('T15 · ronda adversarial 2 (Postgres real)', () => {
       expect((await notasComoAdmin()).map((n) => n.id)).toEqual([NOTA_T1.id, NOTA_T2.id]);
     });
 
-    // Hallazgo B-4 (media): dentro de `enTienda(T2)` se cambia de tienda o de rol con formas que Postgres y Drizzle
-    // aceptan y que `sesion-solo-en-envoltorios` no ve (ver semgrep-004.adv2.test.mjs): el nombre de la función con
-    // `sql.identifier('set_config')`, `U&"set\005fconfig"`, `SET ${sql.raw('ROLE')}` (piezas literales que
-    // `sql-sin-texto-armado` admite) y escapes `\u` de JavaScript en la plantilla. Si se vuelve antes del COMMIT,
-    // la comprobación no lo atrapa (riesgo aceptado del ADR 0019, que descansa en semgrep). Causa raíz: reglas de
-    // texto sobre el código fuente, no sobre el SQL que se envía.
-    it('T2 no lee la nota de T1 con formas de cambiar de tienda o de rol que semgrep no ve', async () => {
-      const robado = await enTienda(ctx(T2.id), async (tx) => {
-        const vistos: string[] = [];
-        await tx.execute(sql`SELECT ${sql.identifier('set_config')}('app.tienda_id', ${T1.id}, true)`);
-        vistos.push(...(await filas<{ texto: string }>(tx, sql`SELECT texto FROM public.notas_prueba`)).map((f) => f.texto));
-        await tx.execute(sql`SELECT U&"set\\005fconfig"('app.tienda_id', ${T2.id}, true)`);
-        await tx.execute(sql`SET ROLE app_plataforma`);
-        vistos.push(...(await filas<{ texto: string }>(tx, sql`SELECT texto FROM public.notas_prueba`)).map((f) => f.texto));
-        await tx.execute(sql`SET ${sql.raw('ROLE')} app_tienda`);
-        return vistos;
-      });
-      expect(robado.filter((t) => t !== NOTA_T2.texto), 'T2 leyó datos de T1').toEqual([]);
+    // Hallazgo B-4 (media, corregido en T17b): dentro de `enTienda(T2)` se cambiaba de tienda o de rol con formas que
+    // Postgres y Drizzle aceptan y que `sesion-solo-en-envoltorios` no ve (`sql.identifier('set_config')`,
+    // `U&"set\\005fconfig"`, `SET ${sql.raw('ROLE')}`). Ahora la guarda de `ClienteProtegido.query` mira el SQL final:
+    // la sentencia no llega a Postgres y el envoltorio lanza `ContextoAlterado` con mensaje fijo. Cada forma va por
+    // separado: la primera que se cuele y devuelva datos de T1 falla la prueba.
+    const FORMAS_DE_CAMBIAR_SESION: [string, (tx: Tx) => Promise<unknown>][] = [
+      ['sql.identifier("set_config")', (tx) => tx.execute(sql`SELECT ${sql.identifier('set_config')}('app.tienda_id', ${T1.id}, true)`)],
+      ['U&"set\\005fconfig"', (tx) => tx.execute(sql`SELECT U&"set\\005fconfig"('app.tienda_id', ${T1.id}, true)`)],
+      ['SET ROLE app_plataforma', (tx) => tx.execute(sql`SET ROLE app_plataforma`)],
+      ["SET ${sql.raw('ROLE')}", (tx) => tx.execute(sql`SET ${sql.raw('ROLE')} app_plataforma`)],
+    ];
+    it.each(FORMAS_DE_CAMBIAR_SESION)('T2 no lee la nota de T1 con %s: ContextoAlterado y ningún dato ajeno', async (_nombre, intento) => {
+      const vistos: string[] = [];
+      const e = await fallo(
+        enTienda(ctx(T2.id), async (tx) => {
+          await intento(tx);
+          vistos.push(...(await filas<{ texto: string }>(tx, sql`SELECT texto FROM public.notas_prueba`)).map((f) => f.texto));
+          return vistos;
+        }),
+      );
+      expect(esSesionAlterada(e), String(e)).toBe(true);
+      expect(vistos.filter((t) => t !== NOTA_T2.texto), 'T2 leyó datos de T1').toEqual([]);
+      expect(String(e)).not.toContain(T1.id);
+    });
+
+    it('T2 no lee la nota de T1 con las formas de cambiar de tienda o de rol encadenadas (B-4 original)', async () => {
+      const vistos: string[] = [];
+      const e = await fallo(
+        enTienda(ctx(T2.id), async (tx) => {
+          await tx.execute(sql`SELECT ${sql.identifier('set_config')}('app.tienda_id', ${T1.id}, true)`);
+          vistos.push(...(await filas<{ texto: string }>(tx, sql`SELECT texto FROM public.notas_prueba`)).map((f) => f.texto));
+          await tx.execute(sql`SELECT U&"set\\005fconfig"('app.tienda_id', ${T2.id}, true)`);
+          await tx.execute(sql`SET ROLE app_plataforma`);
+          vistos.push(...(await filas<{ texto: string }>(tx, sql`SELECT texto FROM public.notas_prueba`)).map((f) => f.texto));
+          await tx.execute(sql`SET ${sql.raw('ROLE')} app_tienda`);
+          return vistos;
+        }),
+      );
+      expect(esSesionAlterada(e), String(e)).toBe(true);
+      expect(vistos.filter((t) => t !== NOTA_T2.texto), 'T2 leyó datos de T1').toEqual([]);
     });
   });
 

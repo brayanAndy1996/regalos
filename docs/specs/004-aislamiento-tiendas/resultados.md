@@ -83,3 +83,34 @@ Equivalentes (una línea cada uno):
 - contexto 48 y 54 (4 cada una) `typeof`/`=== null` → `false` o `&&`: `WeakSet.has` de un primitivo o de `null` es `false` y se lanza igual.
 - tablas 16 `uuid('')`: Drizzle usa la clave `tienda_id` como nombre.
 - tablas 21 arreglo con un texto: Drizzle descarta lo que no es índice ni restricción.
+
+## T17d · Pruebas al día con la guarda de T17b (tester, 2026-11-30)
+
+Postgres 18 propio (`COMPOSE_PROJECT_NAME=regalos-t17d`, puerto 55419, `ENTORNO=prueba`, URLs de los 4 usuarios de `usuarios.sh`), migraciones con `pnpm --filter @regalos/db run migrar`; apagado con `down -v` al terminar.
+
+Cambios: `ronda2.adv2.pg.test.ts` (B-4: 4 formas por separado más la cadena original, todas con `ContextoAlterado` de mensaje fijo y sin datos de T1), `ronda1.adv.pg.test.ts` («cambiar de rol…» y «RESET ROLE…» ahora esperan `ContextoAlterado`, no `42501`, y conservan la aserción de que no se lee nada y el control de notas), `ayuda.ts` (`esSesionAlterada`, `MENSAJE_SESION_ALTERADA`) y `guarda-sesion.pg.test.ts` (nuevo, 143 pruebas).
+
+La guarda no se exporta (`src/` no se toca): sus pruebas «directas» entran por `enTienda` con `sql.raw`, contra Postgres real. Las sentencias vedadas (8 familias de grafías: `set_config` con mayúsculas, comillas, esquema, `U&"…"` y `UESCAPE`; `SET ROLE`; `SET SESSION AUTHORIZATION`; `SET app.*` y parámetros que cambian el análisis; `RESET`, `DISCARD`, `DO`, `EXECUTE`; cadenas e identificadores antes del `;`; varias sentencias y cuerpos entre `$$`) deben dar `ContextoAlterado` con mensaje fijo, sin llegar a Postgres ni ejecutar nada después, sin `cause`, sin SQL, sin valores y sin el id de la tienda. Las 19 legítimas pasan y se ejecutan (literales, comentarios anidados, alias, `UPDATE … SET`, `SET LOCAL statement_timeout`, `SAVEPOINT`); otras 26 «pasan la guarda» (el error, si hay, es de Postgres con `code`: `;` dentro de literales e identificadores, `E'…\'…'`, `U&"…"` con `\\`, `SET` incompleto, `«local»` entre comillas, etc.). Además: si la función atrapa el error y sigue, el envoltorio igual falla y revierte; la conexión destruida no contamina al envoltorio siguiente; vale en `enPublico`; `UPDATE pg_settings … WHERE name = 'role'` (otra vía a `set_config`) afecta 0 filas en Postgres 18.
+
+| Comprobación | Comando | Resultado |
+| --- | --- | --- |
+| `test:pg` de db | `pnpm --filter @regalos/db test:pg` | 14 archivos, 508 de 508 en verde (B-4 incluido) |
+| `test:pg` de aislamiento | `pnpm --filter @regalos/tests-aislamiento test:pg` | 8 archivos, 119 de 119 en verde |
+| Cobertura db por archivo | `pnpm --filter @regalos/db cobertura` | salida 0; líneas 100 % en los 4 archivos; ramas 96,09 % en total (`envoltorios.ts` 95,6 %) |
+| Mutantes db | `pnpm --filter @regalos/db mutantes` (completo, 777 mutantes, 58 min) | **87,90 %** (umbral 80): envoltorios 88,10, contexto 84,29, conexion 94,44, tablas 88,24; 629 muertos, 54 timeout, 88 sobrevivientes, 6 sin cobertura |
+| Pasada previa solo de la guarda (líneas 100–345, antes de las pruebas de cadenas e identificadores) | `stryker` con config en el scratchpad | 78,50 %; tras las pruebas nuevas, 88,52 % |
+| Lint / tipos / suite | `pnpm lint`; `pnpm typecheck`; `tsc --noEmit` ad hoc sobre los 4 archivos de pruebas tocados; `pnpm test` | todo en 0 errores |
+
+Sin hallazgos en la guarda: ninguna variante mala pasó (incluidas `UESCAPE`, `U&"…"` con `\+XXXXXX`, `$etiqueta$…$etiqueta$`, `SET LOCAL SESSION AUTHORIZATION`, `SET "ROLE"`, `UPDATE pg_settings`) y ninguna legítima de la lista fue rechazada. Dos rechazos conservadores, no escapes, que quedan documentados: `SELECT $$set_config$$` (el contenido de una cadena entre dólares se analiza como sentencias) y `SET "session" AUTHORIZATION x` (SQL inválido de todos modos).
+
+Sobrevivientes nuevos (equivalentes o sin camino observable; una línea por grupo):
+- `saltarBlancos` 122, 127, 140 (`<=`, `fin <= 0`): una vuelta de más del bucle devuelve el mismo `t.length`; `fin` nunca es 0 porque la porción empieza en `--`.
+- `finDeCadena` 151 (`<=`) y 154 (`''` como cierre): una cadena sin cerrar y la `''` doblada producen las mismas fichas (una cadena o dos seguidas).
+- `leerEntreComillas` 164, 172, 176, 178: `""` da una o dos fichas con el mismo nombre decodificado; el valor de la ficha `opaco` no se lee; con `barra` falso `\\` se decodifica igual por el reemplazo siguiente; `<` vs `<=` en `0x10ffff` solo cambia un nombre que ninguna comparación usa.
+- `fichar` 193, 198, 221, 227: `;` y `'` caen en la rama común con el mismo valor; el texto de la ficha de cadena no se lee. 203, 204, 205, 206, 209, 210: el cuerpo entre `$$` se analiza como sentencia propia con o sin separador de cierre y con o sin límite exacto; la guarda rechaza igual si el cuerpo contiene algo vedado. 213 (`<=`, `true`): una vuelta de más lee `''`. 215 (tercera condición): `u&` sin comilla lee una cadena vacía.
+- 239, 240, 245, 268: `esNombre` y el `?.` solo cambian el resultado con fichas que nunca llegan; la cadena de reemplazo no se compara.
+- 263 (`false` en la condición de separador): el `;` de cierre final iguala el resultado en las sentencias que se prueban.
+- 318, 326, 330, 348, 353, 65, 66, 80, 99, 46, 402 (y 123, 177, 192, 204, 213 sin cobertura): los mismos equivalentes de T17 (resultado del `rollback` fallido que Drizzle descarta, estado `iniciar`, `default`, cuarta palabra, etc.).
+- **`comprobarSesion` 366 (8 mutantes), 380, 381, 405, 406, 417, 422**: es la segunda línea de defensa, que antes cazaba `SET ROLE`/`set_config` hechos dentro de la función. Con la guarda de T17b esas sentencias ya no llegan a Postgres, así que ningún SQL que pase por `tx` puede dejar el rol, la tienda o el ámbito cambiados (`UPDATE pg_settings` afecta 0 filas). Sin una vía de escape no hay forma de llegar a esas ramas desde las pruebas, y `src/` no se toca. Para T19: conservarla como defensa en profundidad justificada, o quitarla.
+
+Pendiente de la orquestación: `packages/db/.stryker-tmp` (carpetas `sandbox-*` de Stryker) sigue en disco; el hook del rol tester impide borrarlo (`rm` bloqueado por «solo escribe pruebas y docs/specs/*/resultados.md»). Ya está ignorado por git y por ESLint (T17c), así que no estorba.
