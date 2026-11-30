@@ -82,8 +82,14 @@ describe.skipIf(!conBase)('005 · ronda adversarial 2', () => {
 
   // ── La revalidación de T16b y las otras vías que cambian la cuenta ───
 
-  it('ADV2-1 · un ingreso en curso mientras lo suspenden o le cierran las sesiones no deja una sesión que sobreviva', async () => {
-    const sobrevivientes: string[] = [];
+  // Suspender: regresión normal (corregido en T18a: el ingreso revalida `estado = 'activo'`).
+  // cerrarSesiones: caracterización del riesgo aceptado en spec.md, «Riesgos conocidos» (ADV2-1, H-45): un ingreso que
+  // ya pasó la revalidación puede dejar viva su sesión nueva, pero es una sesión normal (vigencias de PA-2) y el
+  // siguiente cierre la mata. Si alguna de esas dos cosas deja de cumplirse, el riesgo ya no es el documentado.
+  it('ADV2-1 · ingreso en curso: suspender no deja sesión viva; con cerrarSesiones la que sobrevive es normal y el siguiente cierre la mata', async ({ annotate }) => {
+    const sobrevivientesSuspender: string[] = [];
+    const fueraDeLoDocumentado: string[] = [];
+    let sobrevivientesCierre = 0;
     for (let intento = 0; intento < 16; intento++) {
       await sembrarAcceso();
       const viaSuspender = intento % 2 === 0;
@@ -100,12 +106,34 @@ describe.skipIf(!conBase)('005 · ronda adversarial 2', () => {
         // Sus filas de sesiones se borran con la suspensión (CA-6 a); al reactivarlo, ninguna sesión anterior revive.
         const filas = await contarSesiones(BETO.id);
         expect((await api.accionSobre(gestor, BETO.id, 'reactivar')).status).toBe(200);
-        if (filas > 0 || (await api.sesion(token)).status === 200) sobrevivientes.push(`suspender +${desfaseMs} ms (${filas} fila)`);
-      } else if ((await api.sesion(token)).status === 200) {
-        sobrevivientes.push(`cerrarSesiones +${desfaseMs} ms`);
+        if (filas > 0 || (await api.sesion(token)).status === 200) sobrevivientesSuspender.push(`suspender +${desfaseMs} ms (${filas} fila)`);
+        continue;
+      }
+      if ((await api.sesion(token)).status !== 200) continue;
+      sobrevivientesCierre++;
+      // Riesgo aceptado: la sobreviviente es la única del vendedor y lleva las vigencias de PA-2 (30 días sin uso, 90 desde el ingreso).
+      const vigencias = await consultar<{ filas: string; inactividad_ok: boolean; tope_ok: boolean }>(
+        `SELECT count(*) AS filas,
+                bool_and(vence_inactividad_en - ultimo_uso_en = interval '30 days') AS inactividad_ok,
+                bool_and(vence_en - creada_en = interval '90 days') AS tope_ok
+           FROM public.sesiones WHERE usuario_id = $1`,
+        [BETO.id],
+      );
+      const v = vigencias[0];
+      if (Number(v?.filas) !== 1 || v?.inactividad_ok !== true || v.tope_ok !== true) {
+        fueraDeLoDocumentado.push(`+${desfaseMs} ms: vigencias ${JSON.stringify(v)}`);
+      }
+      // Riesgo aceptado: el siguiente «cerrar las sesiones de este usuario» la cierra de inmediato.
+      expect((await api.accionSobre(gestor, BETO.id, 'cerrar-sesiones')).status).toBe(200);
+      const despues = await api.sesion(token);
+      const filas = await contarSesiones(BETO.id);
+      if (despues.status !== 401 || filas !== 0) {
+        fueraDeLoDocumentado.push(`+${desfaseMs} ms: tras el segundo cierre → ${despues.status} con ${filas} fila`);
       }
     }
-    expect(sobrevivientes).toEqual([]);
+    await annotate(`cerrarSesiones dejó ${sobrevivientesCierre} de 8 sesiones vivas hasta el siguiente cierre (riesgo aceptado, H-45)`);
+    expect(sobrevivientesSuspender).toEqual([]);
+    expect(fueraDeLoDocumentado).toEqual([]);
   });
 
   it('ADV2-2 · un `cambiarContrasena` en curso no pisa la contraseña que fijó un `restablecer` que terminó antes', async () => {
@@ -256,16 +284,30 @@ describe.skipIf(!conBase)('005 · ronda adversarial 2', () => {
     expect((await api.sesion(tokenDe(gil))).status).toBe(200);
   });
 
-  it('ADV2-10 · un celular guardado sin normalizar no deja a toda la tienda sin `listar` (500)', async () => {
-    // La base no exige la forma `+519XXXXXXXX`: un alta por SQL (semilla, migración) puede dejarlo como se escribió.
+  // Caracterización del riesgo aceptado en spec.md, «Riesgos conocidos» (ADV2-10, H-47): la base no exige la forma
+  // `+519XXXXXXXX` y un celular guardado de otra forma (semilla, SQL a mano) hace que `listar` dé 500 a toda su tienda.
+  // Si `listar` empieza a responder 200 aquí, el riesgo cambió: actualiza «Riesgos conocidos» y convierte esta prueba.
+  it('ADV2-10 · un celular guardado sin normalizar: `listar` da 500 genérico solo a su tienda y vuelve al normalizarlo (riesgo aceptado)', async () => {
+    const HUGO = '0192f0a0-0000-7000-8000-000000000110';
     await consultar(
       `INSERT INTO public.usuarios (id, tienda_id, rol, nombre, celular, hash_contrasena, estado, creado_en, actualizado_en)
-       VALUES ('0192f0a0-0000-7000-8000-000000000110', $1, 'vendedor', 'Hugo Inventado', '987 654 330', $2, 'activo', $3, $3)`,
-      [CARLA.tiendaId, HASH_DE_CLAVE, INICIO],
+       VALUES ($1, $2, 'vendedor', 'Hugo Inventado', '987 654 330', $3, 'activo', $4, $4)`,
+      [HUGO, CARLA.tiendaId, HASH_DE_CLAVE, INICIO],
     );
     const carla = await api.ingresarYObtenerToken(CARLA);
     const r = await api.listar(carla);
-    expect(r.status, r.resumen).toBe(200);
+    expect(r.status, `H-47 cambió: ${r.resumen}`).toBe(500);
+    // El 500 es el genérico: no repite el dato guardado ni detalles internos.
+    expect(r.texto).not.toMatch(/987 654 330|Hugo|celular|zod|stack/i);
+    // Solo afecta a la tienda de ese usuario: la otra tienda lista con normalidad.
+    const ana = await api.ingresarYObtenerToken(ANA);
+    const otra = await api.listar(ana);
+    expect(otra.status, otra.resumen).toBe(200);
+    // La causa es el dato: normalizado, la tienda vuelve a listar y lo incluye.
+    await consultar("UPDATE public.usuarios SET celular = '+51987654330' WHERE id = $1", [HUGO]);
+    const normalizado = await api.listar(carla);
+    expect(normalizado.status, normalizado.resumen).toBe(200);
+    expect(normalizado.json.usuarios.map((u) => u.id)).toContain(HUGO);
   });
 
   // ── Ráfagas con ULTIMO_ADMINISTRADOR ─────────────────────────────────
