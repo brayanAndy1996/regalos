@@ -91,7 +91,10 @@ describe.skipIf(!conBase)('sesiones', () => {
         alterar(s.token),
         s.token.slice(0, -1),
         `${s.token}A`,
-        s.token.replaceAll('-', '+'),
+        // Otro formato (base64 estándar con relleno): termina en `=`, así que nunca coincide con el token real.
+        `${s.token.replaceAll('-', '+').replaceAll('_', '/')}=`,
+        // Primer carácter distinto: siempre difiere del real.
+        `${s.token[0] === 'A' ? 'B' : 'A'}${s.token.slice(1)}`,
         'x'.repeat(5000),
         'A'.repeat(43),
       ];
