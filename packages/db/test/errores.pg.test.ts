@@ -20,7 +20,7 @@ function registrar(error: unknown): { texto: string; json: Record<string, unknow
   return { texto, json: JSON.parse(texto) as Record<string, unknown> };
 }
 
-/** El `detail` de Postgres de la cadena del error, si lo hay. */
+/** El `detail` de Postgres de la cadena del error, si lo hay (con RLS activa Postgres no lo entrega). */
 function detalleDe(e: unknown): string | undefined {
   for (const x of cadena(e)) {
     const d = typeof x === 'object' && x !== null ? (x as { detail?: unknown }).detail : undefined;
@@ -54,7 +54,7 @@ describe.skipIf(!conBase)('CA-8 · errores dentro de los envoltorios', () => {
     expect(linea.texto).not.toMatch(/notas_prueba|INSERT|params/i);
   });
 
-  it('enPlataforma: clave duplicada → 23505 con detail, se revierte todo y el log no trae el detail', async () => {
+  it('enPlataforma: clave duplicada → 23505 conservado, se revierte todo y el log no trae datos ni detail', async () => {
     const e = await fallo(
       enPlataforma(crearContextoPlataforma('pruebas-db'), async (tx) => {
         await tx.execute(sql`INSERT INTO public.notas_prueba (id, tienda_id, texto) VALUES (${NOTA_NUEVA}, ${T1.id}, 'nueva')`);
@@ -62,13 +62,15 @@ describe.skipIf(!conBase)('CA-8 · errores dentro de los envoltorios', () => {
       }),
     );
     expect(codigoPg(e)).toBe('23505');
+    // Con RLS activa para quien consulta, Postgres no entrega el `detail` de la clave duplicada (no se exige);
+    // si alguna versión lo entregara, tampoco debe llegar al log.
     const detalle = detalleDe(e);
-    expect(detalle, 'Postgres debía dar el detail de la clave duplicada').toContain(NOTA_T1.id);
     expect((await notasComoAdmin()).map((f) => f.id)).toEqual([NOTA_T1.id, NOTA_T2.id]);
 
     const linea = registrar(e);
     expect(linea.json.error).toEqual(expect.objectContaining({ codigo: '23505' }));
-    expect(linea.texto).not.toContain(String(detalle));
+    if (detalle !== undefined) expect(linea.texto).not.toContain(detalle);
+    expect(linea.texto).not.toMatch(/Key \(|already exists|notas_prueba|INSERT|params/i);
     for (const p of PROHIBIDOS) expect(linea.texto).not.toContain(p);
   });
 

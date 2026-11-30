@@ -108,7 +108,8 @@ describe.skipIf(!conBase)('CA-10 · roles de la aplicación', () => {
         WHERE n.nspname = ANY($2)
           AND ((c.relkind IN ('r', 'p', 'v', 'm', 'f')
                 AND has_table_privilege($1::name, c.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER'))
-            OR (c.relkind = 'S' AND has_sequence_privilege($1::name, c.oid, 'USAGE, SELECT, UPDATE')))
+            OR (c.relkind = 'S'
+                AND CASE WHEN c.relkind = 'S' THEN has_sequence_privilege($1::name, c.oid, 'USAGE, SELECT, UPDATE') ELSE false END))
        UNION ALL
        SELECT format('CREATE en el esquema %s', n.nspname)
          FROM pg_namespace n WHERE n.nspname = ANY($2) AND has_schema_privilege($1::name, n.oid, 'CREATE')
@@ -160,7 +161,8 @@ describe.skipIf(!conBase)('CA-10 · roles de la aplicación', () => {
          UNION ALL
          SELECT format('%s: secuencia', c.oid::regclass)
            FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-          WHERE n.nspname = ANY($2) AND c.relkind = 'S' AND has_sequence_privilege($1::name, c.oid, 'USAGE, SELECT, UPDATE')
+          WHERE n.nspname = ANY($2) AND c.relkind = 'S'
+            AND CASE WHEN c.relkind = 'S' THEN has_sequence_privilege($1::name, c.oid, 'USAGE, SELECT, UPDATE') ELSE false END
          UNION ALL
          SELECT format('esquema %s: CREATE', n.nspname)
            FROM pg_namespace n WHERE n.nspname = ANY($2) AND has_schema_privilege($1::name, n.oid, 'CREATE')

@@ -86,7 +86,7 @@ describe('migraciones · evento por el logger (CA-10)', () => {
   );
 
   it.skipIf(!hayPostgres)(
-    '004: deja `tiendas` y la vista a nombre de regalos_migrador y las tablas de pg-boss a nombre de regalos_cola',
+    '004: deja `tiendas` a nombre de regalos_migrador, la vista a nombre de regalos_vistas y las tablas de pg-boss a nombre de regalos_cola',
     async () => {
       // Sin ENTORNO ni URLs: los valores locales por usuario de ADR 0019 (migrador y cola).
       const r = await ejecutar([MIGRAR], { env: {}, cwd: tmp.ruta, limiteMs: 60_000 });
@@ -105,7 +105,7 @@ describe('migraciones · evento por el logger (CA-10)', () => {
         { objeto: 'pgboss.job', dueno: 'regalos_cola' },
         { objeto: 'pgboss.queue', dueno: 'regalos_cola' },
         { objeto: 'public.tiendas', dueno: 'regalos_migrador' },
-        { objeto: 'publico.tiendas_activas', dueno: 'regalos_migrador' },
+        { objeto: 'publico.tiendas_activas', dueno: 'regalos_vistas' },
       ]);
     },
     90_000,
