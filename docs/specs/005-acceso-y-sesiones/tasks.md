@@ -31,9 +31,10 @@
 | T12b | tester | Opus · high | T12 | — | — | T12c | hecha |
 | T12c | devops | Haiku · medium | T12 | — | — | T12b | hecha |
 | T14 | devops | Sonnet · medium | T4, T12b, T12c, T13 | — | — | — | hecha |
-| T14a | backend | Opus · high | T14 | — | — | T14b | pendiente |
+| T14a | backend | Opus · high | T14 | — | — | T14b | hecha: la prueba es inestable, pasa a T14c |
 | T14b | devops | Sonnet · medium | T14 | — | — | T14a | pendiente |
-| T15 | adversario | Opus · high | T14a, T14b | — | sí | — | pendiente |
+| T14c | tester | Opus · high | T14a | — | — | — | pendiente |
+| T15 | adversario | Opus · high | T14b, T14c | — | sí | — | pendiente |
 | T16 | backend / devops | según el archivo | T15 | — | — | — | pendiente |
 | T17 | adversario | Opus · high | T16 | — | sí | — | pendiente |
 | T18 | backend / devops | según el archivo | T17 | — | — | — | pendiente |
@@ -185,6 +186,12 @@ Contexto: `turbo.json` (`@regalos/tests-aislamiento#test:pg`, `@regalos/aplicaci
 Hacer: `pnpm test:pg` de la raíz da 70 fallos 401 en `tests/aislamiento/test/http-co09.pg.test.ts` porque corre en paralelo con aplicación y API sobre la misma base (con la base limpia y solo aislamiento pasa). Hacer que los `test:pg` de db, aplicación, API y tests-aislamiento corran en serie (dependencias de turbo o `--concurrency=1`), y revisar que `PANEL_URL` llegue por `passThroughEnv`; que CI 2 y local usen lo mismo
 Hecho cuando: `pnpm test:pg` de la raíz con `CI=true` y Postgres propio en verde (salvo lo de T14a), y el job `aislamiento-e2e` ejecutado en local con los mismos comandos; `pnpm lint` y `pnpm typecheck` en verde; log y duración en el reporte
 Escalamientos: si algún paquete no se puede serializar sin tocar código, lo reporta
+
+### T14c · Prueba inestable de CA-5 (tester)
+Contexto: `packages/aplicacion/test/acceso/sesiones.pg.test.ts` (L94-99); `packages/aplicacion/test/acceso/enlaces.pg.test.ts` (L152-160, `alterar`); informe de T14a
+Hacer: `s.token.replaceAll('-', '+')` solo altera el token si contiene `-` (un token de 32 bytes en base64url no lo contiene en ~52 % de los casos) y entonces el candidato es el token válido. Forzar la alteración (p. ej. cambiar el primer o último carácter por otro que garantice ser distinto) en CA-5, y buscar el mismo patrón en `apps/api/test/`, `tests/aislamiento/test/` y `docs/specs/005-acceso-y-sesiones/holdout/` (EO-5 y otros) y corregirlo donde aparezca
+Hecho cuando: `test:pg` de `packages/aplicacion` 179 de 179 en 10 corridas seguidas de la prueba de CA-5 (bucle); `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si el patrón aparece en una prueba que no es tuya, lo reporta
 
 ### T15 · Ronda adversarial 1 (adversario)
 Contexto: `spec.md`; `plan.md` (Contratos, Riesgos); `docs/specs/ATAQUES.md`; luego (caja blanca) `packages/aplicacion/src/acceso/**`, `apps/api/src/acceso/**`, `packages/db/migraciones/0003_acceso.sql`, `packages/db/src/envoltorios.ts`
