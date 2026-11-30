@@ -18,6 +18,14 @@ import { conectar } from './clientes.js';
 export { conBaseDeDatos, conCliente, conectar, conectarComo } from './clientes.js';
 export { aplicarNotasPrueba, comprobarMigraciones, comprobarUsuarios, FaltanMigraciones } from './migraciones.js';
 export { INEXISTENTE, NOTA_T1, NOTA_T2, T1, T2, limpiar, sembrar } from './semilla.js';
+export {
+  BASE_DE_PRUEBAS,
+  BaseNoEsDePruebas,
+  ENTORNOS_DE_PRUEBA,
+  USUARIOS_DE_PRUEBA,
+  comprobarConexion,
+  comprobarDestino,
+} from './guarda.js';
 export { configPruebas, urlDe, type ConfigPruebasDb, type Usuario } from './urls.js';
 
 const SIN_SERVIDOR = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT', 'EHOSTUNREACH']);
@@ -53,7 +61,7 @@ export async function prepararBase(): Promise<void> {
   await sembrar(u.admin);
 }
 
-/** Borra lo sembrado (TRUNCATE como admin). */
+/** Borra lo sembrado (TRUNCATE como admin); se niega fuera de la base de pruebas (guarda.ts, H-28). */
 export async function limpiarBase(): Promise<void> {
   await limpiar(configPruebas().admin);
 }

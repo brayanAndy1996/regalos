@@ -3,6 +3,8 @@
 // el arnés nunca crea por su cuenta lo que deben crear las migraciones o `infra/`.
 import { readFileSync } from 'node:fs';
 import { conCliente } from './clientes.js';
+import { comprobarConexion, comprobarDestino } from './guarda.js';
+import { configPruebas } from './urls.js';
 
 const DIARIO = new URL('../../migraciones/meta/_journal.json', import.meta.url);
 const NOTAS_PRUEBA_SQL = new URL('../migraciones/0001_notas_prueba.sql', import.meta.url);
@@ -75,8 +77,11 @@ export async function comprobarUsuarios(urlApp: string, urlAdmin: string): Promi
 
 /** Aplica `test/migraciones/0001_notas_prueba.sql` como regalos_migrador si la tabla aún no existe. */
 export async function aplicarNotasPrueba(urlMigrador: string): Promise<void> {
+  const operacion = 'aplicar la migración de prueba notas_prueba';
+  comprobarDestino(operacion, configPruebas().entorno, urlMigrador, 'migrador');
   const sql = readFileSync(NOTAS_PRUEBA_SQL, 'utf8');
   await conCliente({ url: urlMigrador }, async (c) => {
+    await comprobarConexion(operacion, c, 'migrador');
     const { rows } = await c.query<{ existe: boolean }>("SELECT to_regclass('public.notas_prueba') IS NOT NULL AS existe");
     if (rows[0]?.existe) return;
     await c.query('BEGIN');
