@@ -23,9 +23,7 @@ let cargada: Readonly<ConfigPruebasDb> | undefined;
 
 export function configPruebas(): Readonly<ConfigPruebasDb> {
   if (cargada) return cargada;
-  const esquema = config.esquemaPruebasDb;
-  if (!esquema) throw new Error('arnés: @regalos/config aún no exporta `esquemaPruebasDb` (spec 004, T3)');
-  cargada = config.cargarConfig(esquema);
+  cargada = config.cargarConfig(config.esquemaPruebasDb);
   return cargada;
 }
 

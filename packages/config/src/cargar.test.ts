@@ -1,20 +1,29 @@
 // Spec 003 · T2: config de servidor (CA-1, CA-2, CA-4). Datos inventados (Ley 29733).
 import { inspect } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { z } from 'zod';
 import { cargarConfig, cargarConfigOSalir, ErrorConfig, type ProcesoSalida } from './cargar.js';
 import { esquemaApi, esquemaMigraciones, esquemaWorker } from './esquemas.js';
 import { crearLogger, type Logger } from './log/logger.js';
 
-const URL_DEFECTO = 'postgres://regalos:regalos_dev@localhost:5432/regalos';
+// Defectos locales por usuario (ADR 0019; spec 004 T3): cada servicio se conecta con su propio usuario.
+const URL_APP = 'postgres://regalos_app:regalos_app_dev@localhost:5432/regalos';
+const URL_COLA = 'postgres://regalos_cola:regalos_cola_dev@localhost:5432/regalos';
+const URL_MIGRADOR = 'postgres://regalos_migrador:regalos_migrador_dev@localhost:5432/regalos';
+const URL_ADMIN = 'postgres://regalos:regalos_dev@localhost:5432/regalos';
 const CLAVE = 'clave-INVENTADA-123';
 const URL_CON_CLAVE_Y_PUERTO_MALO = `postgres://u:${CLAVE}@localhost:99999/x`;
 const URL_INVENTADA = 'postgres://usuario_inventado:otra-clave-INVENTADA@db-inventada:5433/regalos_inventada';
+const URL_COLA_INVENTADA = 'postgres://cola_inventada:clave-cola-INVENTADA@db-inventada:5433/regalos_inventada';
 
-const ESQUEMAS = [
-  ['api', esquemaApi],
-  ['worker', esquemaWorker],
-  ['migraciones', esquemaMigraciones],
-] as const;
+// `urlDefecto`: la `baseDatosUrl` local de cada servicio; `obligatorias`: variables que faltan en producción.
+const ESQUEMAS: ReadonlyArray<
+  readonly [string, z.ZodType<{ entorno: string; baseDatosUrl: string }, unknown>, string, readonly string[]]
+> = [
+  ['api', esquemaApi, URL_APP, ['DATABASE_URL']],
+  ['worker', esquemaWorker, URL_APP, ['DATABASE_URL', 'DATABASE_URL_COLA']],
+  ['migraciones', esquemaMigraciones, URL_MIGRADOR, ['DATABASE_URL', 'DATABASE_URL_COLA']],
+];
 
 class SalidaFalsa extends Error {
   constructor(readonly codigo: number) {
@@ -68,22 +77,39 @@ afterEach(() => {
 
 describe('cargarConfig · defectos por ENTORNO', () => {
   it('sin variables (desarrollo): api en 3000 y base local (CA-3)', () => {
-    expect(cargarConfig(esquemaApi, {})).toEqual({ entorno: 'desarrollo', baseDatosUrl: URL_DEFECTO, puerto: 3000 });
+    expect(cargarConfig(esquemaApi, {})).toEqual({ entorno: 'desarrollo', baseDatosUrl: URL_APP, puerto: 3000 });
   });
 
   it('ENTORNO=prueba usa los mismos defectos locales', () => {
     expect(cargarConfig(esquemaApi, { ENTORNO: 'prueba' })).toEqual({
       entorno: 'prueba',
-      baseDatosUrl: URL_DEFECTO,
+      baseDatosUrl: URL_APP,
       puerto: 3000,
     });
   });
 
-  it.each([
-    ['worker', esquemaWorker],
-    ['migraciones', esquemaMigraciones],
-  ] as const)('%s: solo { entorno, baseDatosUrl } con defectos (PORT se ignora)', (_n, esquema) => {
-    expect(cargarConfig(esquema, { PORT: 'abc' })).toEqual({ entorno: 'desarrollo', baseDatosUrl: URL_DEFECTO });
+  it('worker: { entorno, baseDatosUrl, colaUrl } con regalos_app y regalos_cola (PORT se ignora)', () => {
+    expect(cargarConfig(esquemaWorker, { PORT: 'abc' })).toEqual({
+      entorno: 'desarrollo',
+      baseDatosUrl: URL_APP,
+      colaUrl: URL_COLA,
+    });
+  });
+
+  it('migraciones: { entorno, baseDatosUrl, colaUrl } con regalos_migrador y regalos_cola (PORT se ignora)', () => {
+    expect(cargarConfig(esquemaMigraciones, { PORT: 'abc' })).toEqual({
+      entorno: 'desarrollo',
+      baseDatosUrl: URL_MIGRADOR,
+      colaUrl: URL_COLA,
+    });
+  });
+
+  it('los defectos locales no usan el superusuario regalos salvo en pruebas (admin)', () => {
+    for (const [, esquema] of ESQUEMAS) {
+      const config = cargarConfig(esquema, {}) as { baseDatosUrl: string; colaUrl?: string };
+      expect(config.baseDatosUrl).not.toBe(URL_ADMIN);
+      expect(config.colaUrl).not.toBe(URL_ADMIN);
+    }
   });
 
   it('las variables dadas reemplazan a los defectos y las ajenas se ignoran', () => {
@@ -104,9 +130,42 @@ describe('cargarConfig · defectos por ENTORNO', () => {
     });
   });
 
-  it.each(ESQUEMAS)('%s: produccion sin DATABASE_URL falla con ["DATABASE_URL"] (CA-1)', (_n, esquema) => {
+  it.each(ESQUEMAS)('%s: produccion sin ninguna URL falla con sus variables obligatorias (CA-1)', (_n, esquema, _u, obligatorias) => {
     const e = errorDe(() => cargarConfig(esquema, { ENTORNO: 'produccion' }));
-    expect(e.variables).toEqual(['DATABASE_URL']);
+    expect(e.variables).toEqual(obligatorias);
+  });
+
+  it.each([
+    ['worker', esquemaWorker],
+    ['migraciones', esquemaMigraciones],
+  ] as const)('%s: produccion con DATABASE_URL y sin DATABASE_URL_COLA falla con ["DATABASE_URL_COLA"]', (_n, esquema) => {
+    const e = errorDe(() => cargarConfig(esquema, { ENTORNO: 'produccion', DATABASE_URL: URL_INVENTADA }));
+    expect(e.variables).toEqual(['DATABASE_URL_COLA']);
+  });
+
+  it.each([
+    ['worker', esquemaWorker],
+    ['migraciones', esquemaMigraciones],
+  ] as const)('%s: produccion con ambas URLs las devuelve tal cual', (_n, esquema) => {
+    expect(
+      cargarConfig(esquema, { ENTORNO: 'produccion', DATABASE_URL: URL_INVENTADA, DATABASE_URL_COLA: URL_COLA_INVENTADA }),
+    ).toEqual({ entorno: 'produccion', baseDatosUrl: URL_INVENTADA, colaUrl: URL_COLA_INVENTADA });
+  });
+
+  it.each([
+    ['worker', esquemaWorker],
+    ['migraciones', esquemaMigraciones],
+  ] as const)('%s: DATABASE_URL_COLA inválida falla con ["DATABASE_URL_COLA"]', (_n, esquema) => {
+    const e = errorDe(() => cargarConfig(esquema, { DATABASE_URL_COLA: 'mysql://u:p@localhost:3306/x' }));
+    expect(e.variables).toEqual(['DATABASE_URL_COLA']);
+  });
+
+  it('api ignora DATABASE_URL_COLA (no la declara)', () => {
+    expect(cargarConfig(esquemaApi, { DATABASE_URL_COLA: 'no-es-url' })).toEqual({
+      entorno: 'desarrollo',
+      baseDatosUrl: URL_APP,
+      puerto: 3000,
+    });
   });
 
   it.each(['staging', 'Produccion', 'production', 'dev'])('ENTORNO=%s no es válido', (entorno) => {
@@ -155,13 +214,13 @@ describe('cargarConfig · PORT entero de 1 a 65535 (CA-4)', () => {
 });
 
 describe('cargarConfig · congelada (CA-4)', () => {
-  it.each(ESQUEMAS)('%s: Object.isFrozen y no admite cambios', (_n, esquema) => {
+  it.each(ESQUEMAS)('%s: Object.isFrozen y no admite cambios', (_n, esquema, urlDefecto) => {
     const config = cargarConfig(esquema, {});
     expect(Object.isFrozen(config)).toBe(true);
     expect(() => {
       (config as { baseDatosUrl: string }).baseDatosUrl = 'postgres://x:y@otro:5432/z';
     }).toThrow(TypeError);
-    expect(config.baseDatosUrl).toBe(URL_DEFECTO);
+    expect(config.baseDatosUrl).toBe(urlDefecto);
   });
 });
 
@@ -222,14 +281,15 @@ describe('cargarConfigOSalir · salida con proceso falso', () => {
     expect(config).toEqual({ entorno: 'produccion', baseDatosUrl: URL_INVENTADA, puerto: 4300 });
   });
 
-  it.each(ESQUEMAS)('%s: produccion sin DATABASE_URL → un solo log.error y exit(1), en ese orden (CA-1)', (_n, esquema) => {
+  it.each(ESQUEMAS)('%s: produccion sin URLs → un solo log.error y exit(1), en ese orden (CA-1)', (_n, esquema, _u, obligatorias) => {
     vi.stubEnv('ENTORNO', 'produccion');
     vi.stubEnv('DATABASE_URL', undefined);
+    vi.stubEnv('DATABASE_URL_COLA', undefined);
     const registro: string[] = [];
     const log = loggerFalso(registro);
     const proceso = procesoFalso(registro);
     expect(() => cargarConfigOSalir(esquema, log, proceso)).toThrow(SalidaFalsa);
-    expect(log.llamadas).toEqual([{ nivel: 'error', evento: 'config.invalida', campos: { variables: ['DATABASE_URL'] } }]);
+    expect(log.llamadas).toEqual([{ nivel: 'error', evento: 'config.invalida', campos: { variables: obligatorias } }]);
     expect(proceso.codigos).toEqual([1]);
     expect(registro).toEqual(['error:config.invalida', 'exit(1)']);
   });
