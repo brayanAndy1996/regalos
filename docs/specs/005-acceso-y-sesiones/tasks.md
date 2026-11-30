@@ -32,8 +32,8 @@
 | T12c | devops | Haiku · medium | T12 | — | — | T12b | hecha |
 | T14 | devops | Sonnet · medium | T4, T12b, T12c, T13 | — | — | — | hecha |
 | T14a | backend | Opus · high | T14 | — | — | T14b | hecha: la prueba es inestable, pasa a T14c |
-| T14b | devops | Sonnet · medium | T14 | — | — | T14a | pendiente |
-| T14c | tester | Opus · high | T14a | — | — | — | pendiente |
+| T14b | devops | Sonnet · medium | T14 | — | — | T14a | hecha |
+| T14c | tester | Opus · high | T14a | — | — | — | hecha |
 | T15 | adversario | Opus · high | T14b, T14c | — | sí | — | pendiente |
 | T16 | backend / devops | según el archivo | T15 | — | — | — | pendiente |
 | T17 | adversario | Opus · high | T16 | — | sí | — | pendiente |
