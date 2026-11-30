@@ -28,7 +28,8 @@
 | T17 | tester | Opus · high | T14 (o T16) | — | — | — | hecha |
 | T17b | backend | Opus · high | T17 | — | — | T17c | pendiente |
 | T17c | devops | Haiku · medium | T17 | — | — | T17b | pendiente |
-| T18 | tester | Opus · high | T17b, T17c | — | — | — | pendiente |
+| T17d | tester | Opus · high | T17b | — | — | — | pendiente |
+| T18 | tester | Opus · high | T17d | — | — | — | pendiente |
 | T19 | arquitecto | Opus · high | T18 | — | — | — | pendiente |
 | T20 | devops | Sonnet · medium | T19 | — | — | — | pendiente |
 | T21 | arquitecto | Opus · high | T19 | — | — | T20 | condicional |
@@ -148,6 +149,12 @@ Contexto: `.gitignore`; `eslint.config.mjs`; `packages/config/eslint-base.mjs`
 Hacer: ignorar `**/.stryker-tmp/` en git y en ESLint (los dos), sin tocar reglas
 Hecho cuando: con un `.stryker-tmp` de ejemplo en `packages/db`, `git status` no lo lista y `pnpm lint` no lo mira
 Escalamientos: —
+
+### T17d · Pruebas al día con la guarda de T17b (tester)
+Contexto: `spec.md` (CA-8); `packages/db/src/envoltorios.ts` (guarda de `ClienteProtegido.query`); `packages/db/test/ronda2.adv2.pg.test.ts` (B-4); `packages/db/test/ronda1.adv.pg.test.ts` («cambiar de rol a uno no autorizado» y «RESET ROLE deja… 42501»); `packages/db/stryker.config.mjs`
+Hacer: (1) B-4 y las dos de ronda 1 siguen probando lo mismo (T2 no lee nada de T1, el rol no cambia) pero aceptan que la sentencia ya no llegue a Postgres: el envoltorio lanza `ContextoAlterado` con mensaje fijo sin SQL ni valores; conserva la aserción de que no se filtra ningún dato y el control de notas al final. (2) Pruebas unitarias directas de la tokenización de la guarda (grafías de `set_config`, `U&"…"`, `UESCAPE`, esquema, `$$`, `SET [LOCAL|SESSION] ROLE`, `SET SESSION AUTHORIZATION`, `RESET`, `DISCARD`, `DO`, `EXECUTE`, `SET app.*`; y variantes legítimas que deben pasar, como `SELECT` con la palabra en un literal o comentario si la guarda las admite). (3) Correr `cobertura` y `mutantes` de db: ≥ 90 % por archivo y ≥ 80 % de mutantes muertos; equivalentes justificados en `resultados.md`
+Hecho cuando: `test:pg` de db y de tests-aislamiento 100 % en verde; `pnpm --filter @regalos/db mutantes` corre completo; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si una variante mala pasa la guarda, o una legítima la rechaza, lo reporta sin tocar `src/`
 
 ### T18 · Verificación final (tester)
 Contexto: `spec.md` (Criterios); `docs/specs/004-aislamiento-tiendas/holdout/`; `docs/specs/004-aislamiento-tiendas/resultados.md`

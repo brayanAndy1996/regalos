@@ -7,7 +7,7 @@ Una línea por spec; el detalle va en su `cierre.md`. Estados: borrador → apro
 | 001-montaje-fabrica | D | hecha | — | Fusionada a main por el PR #1. CA-9 (prueba del usuario en Windows) confirmado por el usuario el 2026-11-29 |
 | 002-bash-por-rol | D | hecha | — | Fusionada a main por el PR #2. Hook sobre Bash y check «Rutas por rol»; todo commit lleva trailer `Rol:`. Sigue 003-config-y-logger (A) |
 | 003-config-y-logger | A | hecha | — | Fusionada a main por el PR #3. Config validada y logger con campos permitidos; 40 ocultos, mutantes 97,47 %. Sigue 004-aislamiento-tiendas (A) |
-| 004-aislamiento-tiendas | A | en curso | T17b (B-4) y T17c | Envoltorios y RLS; borra el bloque de exenciones de H-6. Aprobada por el usuario el 2026-11-30 con A en las 5 preguntas |
+| 004-aislamiento-tiendas | A | en curso | T17d (pruebas al día con la guarda) | Envoltorios y RLS; borra el bloque de exenciones de H-6. Aprobada por el usuario el 2026-11-30 con A en las 5 preguntas |
 | 005-acceso-y-sesiones | A | pendiente | — | — |
 | 006-dinero-y-envio | A | pendiente | — | Puede ir en paralelo con 004–005 |
 | 007-tiendas-y-terminos | C | pendiente | — | Inicia el seed; hito H1 |
