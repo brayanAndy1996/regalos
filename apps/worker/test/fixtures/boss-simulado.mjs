@@ -1,6 +1,6 @@
 // Fixture de prueba (spec 003, T5): se precarga con `node --import` antes de `dist/main.js`.
 // Reemplaza los métodos de PgBoss que usa el worker para que arranque sin Postgres:
-// `start`, `createQueue` y `stop` resuelven; `work` entrega un trabajo inventado al handler
+// `start`, `createQueue` y `stop` resuelven (`start` abre un temporizador y `stop` lo cierra); `work` entrega un trabajo inventado al handler
 // y después emite un `error` de pg-boss cuyo mensaje lleva un dato personal inventado.
 import { PgBoss } from 'pg-boss';
 
@@ -10,13 +10,26 @@ export const CELULAR = '987654321';
 
 const proto = PgBoss.prototype;
 
+// Como el pg-boss real (pool y sondeo), `start` deja un temporizador abierto que mantiene vivo
+// el proceso hasta `stop` (T17): el worker no necesita latido propio.
+const temporizadores = new WeakMap();
+
 proto.start = async function start() {
+  if (!temporizadores.has(this)) {
+    temporizadores.set(
+      this,
+      setInterval(() => {}, 1000),
+    );
+  }
   return this;
 };
 
 proto.createQueue = async function createQueue() {};
 
-proto.stop = async function stop() {};
+proto.stop = async function stop() {
+  clearInterval(temporizadores.get(this));
+  temporizadores.delete(this);
+};
 
 proto.work = async function work(...args) {
   const handler = args.at(-1);

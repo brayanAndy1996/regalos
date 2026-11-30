@@ -180,3 +180,91 @@ describe('@regalos/config/web en el navegador', () => {
     }
   });
 });
+
+// Spec 003 · T17: CA-11a (H-19). `window` aparece después de importar el módulo (el import de arriba
+// ya lo evaluó sin `window`): la guarda debe estar también en cada función, antes de mirar
+// `NEXT_RUNTIME` y de leer la config. Datos inventados (Ley 29733).
+describe('CA-11a: `window` definido después de importar', () => {
+  const URL_INTERNA_VALIDA = 'http://api-interna-inventada.pe:3000/api';
+  const URL_INTERNA_INVALIDA = 'no-es-url-inventada';
+  const RUNTIMES = [
+    ['nodejs', 'nodejs'],
+    ['edge', 'edge'],
+    ['sin NEXT_RUNTIME', undefined],
+  ] as const;
+  const CASOS = RUNTIMES.flatMap(([nombre, runtime]) =>
+    [URL_INTERNA_VALIDA, URL_INTERNA_INVALIDA].map((url) => ({ nombre, runtime, url })),
+  );
+
+  const global = globalThis as unknown as Record<string, unknown>;
+
+  afterEach(() => {
+    delete global.window;
+  });
+
+  /** Corre `fn` con `window` definido y devuelve lo lanzado junto con lo escrito en stdout y stderr. */
+  function conWindow(fn: () => unknown): { lanzado: unknown; lanzo: boolean; salida: string } {
+    const escrito: string[] = [];
+    const guardar = (trozo: unknown): boolean => {
+      escrito.push(String(trozo));
+      return true;
+    };
+    const espiaStdout = vi.spyOn(process.stdout, 'write').mockImplementation(guardar);
+    const espiaStderr = vi.spyOn(process.stderr, 'write').mockImplementation(guardar);
+    global.window = {};
+    try {
+      fn();
+      return { lanzado: undefined, lanzo: false, salida: escrito.join('') };
+    } catch (e) {
+      return { lanzado: e, lanzo: true, salida: escrito.join('') };
+    } finally {
+      delete global.window;
+      espiaStdout.mockRestore();
+      espiaStderr.mockRestore();
+    }
+  }
+
+  function esperarGuarda(resultado: ReturnType<typeof conWindow>, url: string): void {
+    expect(resultado.lanzo, 'con `window` definido debía lanzar').toBe(true);
+    expect(resultado.lanzado).toBeInstanceOf(Error);
+    // La guarda va primero: no es el error de validación ni el de `exit`.
+    expect(resultado.lanzado).not.toBeInstanceOf(ErrorConfig);
+    expect(resultado.lanzado).not.toBeInstanceOf(SalidaFalsa);
+    const e = resultado.lanzado as Error;
+    expect(e.message).not.toContain(url);
+    expect(inspect(e, { depth: null, showHidden: true })).not.toContain(url);
+    expect(resultado.salida).toBe('');
+  }
+
+  it.each(CASOS)('cargarConfigWeb(fuente) lanza ($nombre, API_URL_INTERNA=$url)', ({ runtime, url }) => {
+    vi.stubEnv('NEXT_RUNTIME', runtime);
+    const resultado = conWindow(() => cargarConfigWeb({ ENTORNO: 'produccion', API_URL_INTERNA: url }));
+    esperarGuarda(resultado, url);
+  });
+
+  it.each(CASOS)('cargarConfigWeb() con process.env lanza ($nombre, API_URL_INTERNA=$url)', ({ runtime, url }) => {
+    vi.stubEnv('NEXT_RUNTIME', runtime);
+    vi.stubEnv('ENTORNO', 'produccion');
+    vi.stubEnv('API_URL_INTERNA', url);
+    const resultado = conWindow(() => cargarConfigWeb());
+    esperarGuarda(resultado, url);
+  });
+
+  it.each(CASOS.flatMap((caso) => (['panel', 'marketplace'] as const).map((servicio) => ({ ...caso, servicio }))))(
+    'validarConfigWebAlArrancar($servicio) lanza sin escribir ni salir ($nombre, API_URL_INTERNA=$url)',
+    ({ runtime, url, servicio }) => {
+      vi.stubEnv('NEXT_RUNTIME', runtime);
+      vi.stubEnv('ENTORNO', 'produccion');
+      vi.stubEnv('API_URL_INTERNA', url);
+      const proceso = procesoFalso();
+      const resultado = conWindow(() => validarConfigWebAlArrancar(servicio, proceso));
+      expect(proceso.codigos, 'no debía llamar a exit').toEqual([]);
+      esperarGuarda(resultado, url);
+    },
+  );
+
+  it('sin `window` las mismas llamadas vuelven a funcionar (la guarda no deja estado)', () => {
+    conWindow(() => cargarConfigWeb({}));
+    expect(cargarConfigWeb({})).toEqual({ entorno: 'desarrollo', apiUrlInterna: URL_DEFECTO });
+  });
+});
