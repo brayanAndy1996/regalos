@@ -166,3 +166,16 @@ Postgres 18 propio (`COMPOSE_PROJECT_NAME=regalos_t19a`, puerto 5543, solo el se
 | Lint y tipos | `pnpm lint`; `pnpm typecheck` | 0 errores; 18/18 |
 
 Mutantes de `comprobarSesion` que quedan sin matar (equivalentes): `!s` (el `SELECT` sin `FROM` siempre trae una fila) y `s.inicio !== inicio` (una transacción abierta no cambia su `transaction_timestamp`; terminarla y abrir otra lo impide la guarda, que lanza `ContextoAlterado` antes de `comprobarSesion`).
+
+## T19 · Re-revisión (arquitecto, 2026-11-30)
+
+**Aprobada.** Lo devuelto quedó cerrado:
+
+| Punto | Evidencia |
+| --- | --- |
+| Guarda con `client_encoding` y `names` (T19b) | `PARAMETROS_VEDADOS` en `envoltorios.ts` (commit `3bc2c8b`); ADR 0019 lo lista. Según el informe de backend, las 27 variantes de T19a (2) pasaron a verde con el resto de `test:pg` |
+| `comprobarSesion` alcanzada (T19a) | `comprobar-sesion.pg.test.ts`: 18 alteraciones por funciones de la base en los tres envoltorios; quedan 2 mutantes equivalentes, justificados arriba |
+| Límite del job `mutantes` (T19c) | `timeout-minutes: 150` en `ci-completo.yml` (commit `cdc16ee`): más del doble de los 58 min medidos para db |
+| Mutantes y cobertura de db tras T19b | Según el informe de backend: mutantes **89,09 %** (umbral 80) y cobertura ≥ 90 % por archivo. No hay salida guardada (el informe de cobertura en disco es de antes de T19b); la confirma el job `mutantes` del CI completo en T20 (`break: 80`, `perFile` 90) |
+| CA-1 a CA-12 | Cada uno con evidencia en la tabla de T18; T19a y T19b no cambian ninguno (solo la guarda, defensa del riesgo conocido) |
+| ADR 0019 y «Riesgos conocidos» | Reflejan el estado final: guarda con los parámetros vedados, `comprobarSesion` conservada, supuestos de lectura del SQL probados, riesgo (a) con propuesta para T21 (H-36) |

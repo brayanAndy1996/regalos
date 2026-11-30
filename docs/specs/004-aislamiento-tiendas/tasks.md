@@ -30,7 +30,7 @@
 | T17c | devops | Haiku · medium | T17 | — | — | T17b | hecha |
 | T17d | tester | Opus · high | T17b | — | — | — | hecha |
 | T18 | tester | Opus · high | T17d | — | — | — | hecha |
-| T19 | arquitecto | Opus · high | T18 | — | — | — | devuelta: se cierra tras T19a a T19c |
+| T19 | arquitecto | Opus · high | T18 | — | — | — | hecha: aprobada tras T19a a T19c |
 | T19a | tester | Opus · high | T19 | sí | — | T19c | hecha |
 | T19b | backend | Sonnet · medium | T19a | — | — | T19c | hecha |
 | T19c | devops | Haiku · medium | T19 | — | — | T19a, T19b | hecha |
@@ -191,7 +191,7 @@ Escalamientos: si el tiempo en CI pasa de 6 h, lo reporta (límite de GitHub)
 
 ### T20 · Cierre (devops, paso 10)
 Contexto: `docs/specs/_plantilla/cierre.md`; `docs/specs/METRICAS.md`; `docs/specs/ESTADO.md`
-Hacer: PR a `main` en español, CI completo en verde (con los jobs `aislamiento-e2e` y `mutantes` corriendo de verdad), `cierre.md` con métricas (incluye `pnpm dev:docker:limpiar` una vez por volúmenes viejos); fusión según la regla del paso 10
+Hacer: PR a `main` en español, CI completo en verde (con los jobs `aislamiento-e2e` y `mutantes` corriendo de verdad; su duración y los porcentajes de mutantes y cobertura de db van a `cierre.md`, porque `resultados.md` no tiene la corrida posterior a T19b), `cierre.md` con métricas (incluye `pnpm dev:docker:limpiar` una vez por volúmenes viejos); fusión según la regla del paso 10
 Hecho cuando: PR fusionado o motivo de no fusión reportado
 Escalamientos: —
 
