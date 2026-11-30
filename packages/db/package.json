@@ -15,6 +15,9 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
+    "test:pg": "vitest run --config vitest.pg.config.ts --passWithNoTests",
+    "cobertura": "vitest run --config vitest.pg.config.ts --coverage",
+    "mutantes": "stryker run",
     "migrar": "tsc -p tsconfig.json && node dist/migrar.js",
     "migracion:generar": "drizzle-kit generate"
   },
@@ -29,6 +32,9 @@
     "@types/node": "22.20.7",
     "typescript": "6.0.3",
     "vitest": "5.1.2",
+    "@vitest/coverage-v8": "5.1.2",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "drizzle-kit": "0.31.11",
     "@types/pg": "8.23.1"
   }
