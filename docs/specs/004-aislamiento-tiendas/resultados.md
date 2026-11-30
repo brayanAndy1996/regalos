@@ -28,3 +28,18 @@ Postgres 18 propio (`COMPOSE_PROJECT_NAME=regalos_tester_h28`, puerto 55437, `EN
 | Tipos | `pnpm typecheck` | 18 de 18 tareas en verde |
 
 Pendiente: `arnes.adv.test.ts` sigue en rojo (`expected function to throw an error`): pide que `esquemaPruebasDb` de `packages/config` rechace `ENTORNO=produccion`, que es código de producción (rol devops). El arnés ya se niega en `configPruebas`, `limpiar`, `sembrar`, `aplicarNotasPrueba`, `prepararBase` y `limpiarBase`.
+
+## H-24 (A-4) · RLS forzada en `pgboss.job_common` · parte tester (2026-11-30)
+
+Postgres 18 propio (`COMPOSE_PROJECT_NAME=tester004h24`, puerto 55437, `ENTORNO=desarrollo`), migraciones reales con `pnpm --filter @regalos/db run migrar` (incluye `cola/0003_rls_trabajos.sql`). Pruebas nuevas: `packages/db/test/cola-tienda.pg.test.ts` (46), `tests/aislamiento/test/cola-eco.pg.test.ts` (3) y el bloque «H-24 · esquema pgboss» de `politicas.pg.test.ts` (23).
+
+| Comprobación | Comando | Resultado |
+| --- | --- | --- |
+| Tienda con su `tiendaId` (send e insert en lote) encola; otra tienda, sin `tiendaId`, `data` vacío o null, no UUID, mayúsculas, con espacios, sin guiones, numérico, anidado, lote mixto → `42501` y 0 trabajos | `pnpm --filter @regalos/db test:pg` | 11 archivos, 234 de 234 en verde |
+| `ON CONFLICT` por id repetido (propio, en lote y de otra tienda) no inserta ni falla; con `data` ajeno sigue `42501` | ídem | en verde |
+| `regalos_cola` toma, completa y falla trabajos con FORCE; `app_tienda` no lee `data` (`42501`), solo ve ids propios, no inserta `state`/`output`/`started_on`/`retry_count` ni hace UPDATE/DELETE (`42501`) | ídem | en verde |
+| Las pruebas detectan la falta de RLS | `ALTER TABLE pgboss.job_common NO FORCE/DISABLE ROW LEVEL SECURITY` como admin y `vitest run test/cola-tienda.pg.test.ts`; luego `migrar` la restaura | 24 de 46 en rojo sin RLS; `t|t` tras migrar |
+| Eco (`encolarEco`) sigue encolando y revirtiendo; el worker lo completa | `pnpm --filter @regalos/tests-aislamiento test:pg` | 7 archivos, 116 de 116 en verde |
+| Catálogo `pgboss`: `job_common` con RLS forzada, INSERT/SELECT de `app_tienda` con `(data ->> 'tiendaId') = (current_setting('app.tienda_id')::uuid)::text`; 14 políticas malas y 5 tablas mal configuradas fallan con su nombre | ídem | en verde |
+| Lint | `pnpm lint` | salida 0 |
+| Tipos | `pnpm typecheck` (más `tsc --noEmit` ad hoc sobre los 3 archivos de prueba) | 18 de 18 tareas en verde; 0 errores |
