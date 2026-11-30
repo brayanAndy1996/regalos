@@ -39,9 +39,10 @@
 | T16b | backend | Opus · high | T15 | — | — | T16a | hecha |
 | T16 | backend / devops | según el archivo | T16a, T16b | — | — | — | hecha |
 | T17 | adversario | Opus · high | T16 | — | sí | — | hecha |
-| T18a | backend | Opus · high | T17 | — | — | T18b | pendiente |
-| T18b | arquitecto | Opus · high | T17 | — | — | T18a | pendiente |
-| T18 | backend / devops | según el archivo | T17 | — | — | — | pendiente |
+| T18a | backend | Opus · high | T17 | — | — | T18b | hecha |
+| T18b | arquitecto | Opus · high | T17 | — | — | T18a | hecha |
+| T18c | adversario | Opus · high | T18a, T18b | — | — | — | pendiente |
+| T18 | backend / devops | según el archivo | T18c | — | — | — | pendiente |
 | T19 | tester | Opus · high | T16 (o T18) | — | — | — | pendiente |
 | T20 | devops | Sonnet · medium | T19 | — | — | — | pendiente |
 | T21 | tester | Opus · high | T20 | — | — | — | pendiente |
@@ -237,6 +238,12 @@ Escalamientos: si algo exige tocar la migración o los permisos de `app_acceso`,
 Contexto: `packages/contracts/src/acceso.ts` (`textoLibre`, `Contrasena`); ADR 0021; `spec.md` (Riesgos conocidos); `HALLAZGOS.md` (H-45 a H-47)
 Hacer: (1) ADV2-6: `textoLibre` y `Contrasena` rechazan cadenas con sustitutos UTF-16 sueltos (`isWellFormed`), con mensaje que no repite la entrada, y el ADR 0021 lo recoge; (2) en «Riesgos conocidos» de la spec: `cerrarSesiones` durante un ingreso en curso deja una sesión hasta su vigencia o hasta el siguiente cierre (ADV2-1), y el formato de `celular` solo lo garantiza la aplicación (ADV2-10)
 Hecho cuando: ADV2-6 en verde; `pnpm --filter @regalos/contracts test` en verde; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: —
+
+### T18c · Riesgos aceptados como pruebas de caracterización (adversario)
+Contexto: `apps/api/test/ronda2.adv2.pg.test.ts` (ADV2-1 L108 y ADV2-10 L268); `spec.md` (Riesgos conocidos: ADV2-1 y ADV2-10)
+Hacer: dos pruebas siguen en rojo por riesgos que la spec acepta y documenta (`cerrarSesiones` durante un ingreso en curso; `listar` con un celular guardado sin normalizar). Convertirlas en pruebas de caracterización que verifiquen el comportamiento documentado y apunten al riesgo conocido en un comentario (si cambia, la prueba avisa); los casos de `suspender` de ADV2-1, que ya se corrigieron, quedan como regresión normal; no se desactiva ninguna prueba
+Hecho cuando: `test:pg` de `apps/api` 235 de 235; `pnpm lint` y `pnpm typecheck` en verde
 Escalamientos: —
 
 ### T18 · Correcciones de la ronda 2 (backend / devops, si T17 dejó hallazgos)
