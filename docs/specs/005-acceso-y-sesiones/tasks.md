@@ -22,7 +22,7 @@
 | T5b | tester | Opus · high | T5 | — | — | T9 | hecha |
 | T9b | tester | Opus · high | T5b, T9 | — | — | — | hecha |
 | T10 | backend | Opus · high | T9b | — | — | — | hecha |
-| T10b | tester | Opus · high | T10 | — | — | — | pendiente |
+| T10b | tester | Opus · high | T10 | — | — | — | hecha |
 | T11 | backend | Opus · high | T6, T10b | — | — | — | pendiente |
 | T12 | backend | Opus · high | T7, T8, T11 | — | — | T13 | pendiente |
 | T13 | devops | Sonnet · medium | T8 | — | — | T12 | pendiente |
