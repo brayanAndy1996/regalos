@@ -26,9 +26,9 @@
 | T15 | adversario | Opus · high | T14 | — | sí | — | hecha |
 | T16 | backend / devops | según el archivo | T15 | — | — | — | hecha |
 | T17 | tester | Opus · high | T14 (o T16) | — | — | — | hecha |
-| T17b | backend | Opus · high | T17 | — | — | T17c | pendiente |
-| T17c | devops | Haiku · medium | T17 | — | — | T17b | pendiente |
-| T17d | tester | Opus · high | T17b | — | — | — | pendiente |
+| T17b | backend | Opus · high | T17 | — | — | T17c | hecha |
+| T17c | devops | Haiku · medium | T17 | — | — | T17b | hecha |
+| T17d | tester | Opus · high | T17b | — | — | — | hecha |
 | T18 | tester | Opus · high | T17d | — | — | — | pendiente |
 | T19 | arquitecto | Opus · high | T18 | — | — | — | pendiente |
 | T20 | devops | Sonnet · medium | T19 | — | — | — | pendiente |
