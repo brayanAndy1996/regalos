@@ -21,6 +21,8 @@ permissions:
 env:
   CI: "true"
   TURBO_TELEMETRY_DISABLED: "1"
+  # Misma versión de gitleaks que ci-liviano.yml (las pruebas de @regalos/config la exigen en CI).
+  GITLEAKS_VERSION: "8.28.0"
   # Postgres de los jobs de pruebas (solo CI, base desechable). Los usuarios los crea infra/postgres/usuarios.sh.
   PG_BASE: regalos
   PG_ADMIN: regalos
@@ -183,6 +185,19 @@ jobs:
           cache: pnpm
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
+      # Las pruebas de @regalos/config (cobertura y reglas) exigen semgrep y gitleaks en CI: sin ellas fallan.
+      - name: Instalar Python (para semgrep)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar semgrep y gitleaks
+        run: |
+          pip install semgrep
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP/gitleaks" gitleaks
+          echo "GITLEAKS_DIR=$RUNNER_TEMP/gitleaks" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH" # las pruebas buscan gitleaks en el PATH
       - name: Compilar lo que usan las pruebas
         run: pnpm --filter @regalos/db... --filter @regalos/config... build
       - name: Usuarios y migraciones de Postgres
