@@ -60,6 +60,9 @@ const VALIDADORES = new Map<string, Validador>([
   ['puerto', entero(1, 65535)],
   ['senal', (v) => (SENALES.has(v) ? v : undefined)],
   ['contexto', texto(CONTEXTO)],
+  // Acceso (CA-19): `rol` (dueno, vendedor, …) y `motivo` (código de la falla) son identificadores sin dígitos.
+  ['rol', texto(CONTEXTO)],
+  ['motivo', texto(CONTEXTO)],
   ['variables', variables],
   ['error', (v) => serializarError(v)],
 ]);

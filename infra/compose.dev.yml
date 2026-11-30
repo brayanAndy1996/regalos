@@ -54,6 +54,8 @@ services:
     environment:
       DATABASE_URL: *url-app
       PORT: "3000"
+      # Origen que el navegador abre (los enlaces de acceso lo usan): el puerto del panel publicado en el host.
+      PANEL_URL: http://localhost:${PANEL_PUERTO:-3001}
     ports:
       - "${API_PUERTO:-3000}:3000"
     depends_on:
