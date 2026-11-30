@@ -29,7 +29,7 @@
 | T17b | backend | Opus · high | T17 | — | — | T17c | hecha |
 | T17c | devops | Haiku · medium | T17 | — | — | T17b | hecha |
 | T17d | tester | Opus · high | T17b | — | — | — | hecha |
-| T18 | tester | Opus · high | T17d | — | — | — | pendiente |
+| T18 | tester | Opus · high | T17d | — | — | — | hecha |
 | T19 | arquitecto | Opus · high | T18 | — | — | — | pendiente |
 | T20 | devops | Sonnet · medium | T19 | — | — | — | pendiente |
 | T21 | arquitecto | Opus · high | T19 | — | — | T20 | condicional |
