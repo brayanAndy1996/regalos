@@ -16,6 +16,7 @@ import {
   contar,
   crearEntorno,
   errorDe,
+  hashReal,
   mediana,
   prepararAcceso,
   reiniciar,
@@ -182,6 +183,8 @@ describe.skipIf(!conBase)('intentos de ingreso', () => {
 
   describe('orden: el intento se reserva antes de argon2', () => {
     it('el 429 no calcula argon2: sale en mucho menos tiempo que un fallo que sí lo calcula', async () => {
+      // Con el hash barato de siembra (m=1024, t=1) argon2 cuesta ~1 ms, menos que una transacción: se siembra el real (PA-1).
+      await sql('UPDATE public.usuarios SET hash_contrasena = $2 WHERE id = $1', [U.ana.id, await hashReal(CONTRASENA)]);
       const fallos: number[] = [];
       for (let i = 0; i < 9; i++) {
         await reiniciarIntentos();
@@ -197,6 +200,7 @@ describe.skipIf(!conBase)('intentos de ingreso', () => {
         expect(await errorDe(probar('987654321', CONTRASENA))).toMatchObject(BLOQUEO);
         bloqueos.push(performance.now() - inicio);
       }
+      expect(mediana(fallos)).toBeGreaterThan(5); // sanidad: el fallo sí calcula argon2 con parámetros reales
       expect(mediana(bloqueos)).toBeLessThan(mediana(fallos) * 0.5);
     });
 
