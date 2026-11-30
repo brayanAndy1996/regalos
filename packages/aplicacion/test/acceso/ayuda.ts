@@ -334,3 +334,50 @@ export async function conFalla<T>(
     await sql(`DROP TRIGGER IF EXISTS t6_falla ON public.${tabla}`);
   }
 }
+
+// ── Carreras (candado de fila) ─────────────────────────────────────────
+
+const pausa = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+/** Espera (hasta 20 s) a que alguna consulta esté bloqueada esperando un candado en la base de pruebas. */
+export async function esperarBloqueo(): Promise<void> {
+  for (let i = 0; i < 400; i++) {
+    const [fila] = await sql<{ n: string }>(
+      "SELECT count(*)::text AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()",
+    );
+    if (Number(fila?.n) > 0) return;
+    await pausa(50);
+  }
+  throw new Error('la operación nunca llegó a esperar un candado de fila');
+}
+
+/**
+ * Abre una transacción que ejecuta `cambio` (y por eso retiene su candado) sin confirmar, lanza `operacion`, espera a que
+ * quede bloqueada en la revalidación y recién entonces confirma. Devuelve lo que pasó con la operación: `{ salida }` o
+ * `{ error }`. Sirve para probar lo que ocurre si el usuario cambia mientras corre argon2.
+ */
+export async function duranteCambio<T>(
+  cambio: string,
+  valores: unknown[],
+  operacion: () => Promise<T>,
+): Promise<{ salida?: T; error?: unknown }> {
+  const u = configPruebas();
+  comprobarDestino('carrera de acceso de 005', u.entorno, u.admin, 'admin');
+  return conCliente({ url: u.admin }, async (c) => {
+    await comprobarConexion('carrera de acceso de 005', c, 'admin');
+    await c.query('BEGIN');
+    try {
+      await c.query(cambio, valores);
+      const corrida = operacion().then(
+        (salida) => ({ salida }),
+        (error: unknown) => ({ error }),
+      );
+      await esperarBloqueo();
+      await c.query('COMMIT');
+      return await corrida;
+    } catch (error) {
+      await c.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    }
+  });
+}
