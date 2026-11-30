@@ -30,8 +30,10 @@
 | T13 | devops | Sonnet · medium | T8 | — | — | T12 | hecha |
 | T12b | tester | Opus · high | T12 | — | — | T12c | hecha |
 | T12c | devops | Haiku · medium | T12 | — | — | T12b | hecha |
-| T14 | devops | Sonnet · medium | T4, T12b, T12c, T13 | — | — | — | pendiente |
-| T15 | adversario | Opus · high | T14 | — | sí | — | pendiente |
+| T14 | devops | Sonnet · medium | T4, T12b, T12c, T13 | — | — | — | hecha |
+| T14a | backend | Opus · high | T14 | — | — | T14b | pendiente |
+| T14b | devops | Sonnet · medium | T14 | — | — | T14a | pendiente |
+| T15 | adversario | Opus · high | T14a, T14b | — | sí | — | pendiente |
 | T16 | backend / devops | según el archivo | T15 | — | — | — | pendiente |
 | T17 | adversario | Opus · high | T16 | — | sí | — | pendiente |
 | T18 | backend / devops | según el archivo | T17 | — | — | — | pendiente |
@@ -171,6 +173,18 @@ Contexto: `eslint.config.mjs`; salida de los comandos
 Hacer: correr la suite completa sin exenciones nuevas
 Hecho cuando: `pnpm lint`, `pnpm typecheck`, `pnpm reglas`, `pnpm build`, `pnpm test` y `pnpm test:pg` en verde; lo que falle vuelve al rol dueño del archivo sin desactivar reglas
 Escalamientos: —
+
+### T14a · CA-5 con cookie alterada (backend)
+Contexto: `packages/aplicacion/test/acceso/sesiones.pg.test.ts` (L99, CA-5: cookie con un carácter cambiado, otro formato o desconocida debe dar `NO_AUTENTICADO`); `packages/aplicacion/src/acceso/{validar-sesion,tokens}.ts`; `spec.md` (CA-5)
+Hacer: reproducir con base limpia (1 fallo de 179); si es un defecto del código, corregirlo; si la prueba es incorrecta o inestable, no editarla: escalar con archivo y línea
+Hecho cuando: `test:pg` de `packages/aplicacion` 179 de 179 en 3 corridas seguidas; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: prueba incorrecta o inestable
+
+### T14b · `test:pg` de la raíz sin carreras entre paquetes (devops)
+Contexto: `turbo.json` (`@regalos/tests-aislamiento#test:pg`, `@regalos/aplicacion#test:pg`, `@regalos/api#test:pg`; `passThroughEnv`); `package.json` (`test:pg`); `.github/workflows/ci-completo.yml` (job `aislamiento-e2e`)
+Hacer: `pnpm test:pg` de la raíz da 70 fallos 401 en `tests/aislamiento/test/http-co09.pg.test.ts` porque corre en paralelo con aplicación y API sobre la misma base (con la base limpia y solo aislamiento pasa). Hacer que los `test:pg` de db, aplicación, API y tests-aislamiento corran en serie (dependencias de turbo o `--concurrency=1`), y revisar que `PANEL_URL` llegue por `passThroughEnv`; que CI 2 y local usen lo mismo
+Hecho cuando: `pnpm test:pg` de la raíz con `CI=true` y Postgres propio en verde (salvo lo de T14a), y el job `aislamiento-e2e` ejecutado en local con los mismos comandos; `pnpm lint` y `pnpm typecheck` en verde; log y duración en el reporte
+Escalamientos: si algún paquete no se puede serializar sin tocar código, lo reporta
 
 ### T15 · Ronda adversarial 1 (adversario)
 Contexto: `spec.md`; `plan.md` (Contratos, Riesgos); `docs/specs/ATAQUES.md`; luego (caja blanca) `packages/aplicacion/src/acceso/**`, `apps/api/src/acceso/**`, `packages/db/migraciones/0003_acceso.sql`, `packages/db/src/envoltorios.ts`
