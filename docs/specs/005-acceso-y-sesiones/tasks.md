@@ -44,7 +44,7 @@
 | T18c | adversario | Opus · high | T18a, T18b | — | — | — | hecha |
 | T18 | backend / devops | según el archivo | T18c | — | — | — | hecha |
 | T19 | tester | Opus · high | T16 (o T18) | — | — | — | hecha |
-| T19c | backend | Opus · high | T19 | — | — | — | pendiente |
+| T19c | backend | Opus · high | T19 | — | — | — | hecha |
 | T20 | devops | Sonnet · medium | T19, T19c | — | — | — | pendiente |
 | T21 | tester | Opus · high | T20 | — | — | — | pendiente |
 | T22 | arquitecto | Opus · high | T21 | — | — | — | pendiente |
