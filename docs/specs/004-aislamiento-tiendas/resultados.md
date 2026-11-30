@@ -152,3 +152,17 @@ Segunda corrida: 6 archivos, **75 de 75** en verde. Pasaron a regresión con `gi
 | CA-12 | `pnpm lint` y `pnpm typecheck` en 0; `apps/api/src/eco.ts` no existe; `exportaciones.test.ts` (sin `obtenerDb`, `obtenerPool`, `urlBase`); con api y worker reales: script `encolarEco` con `enPlataforma` (origen `verificacion-final`) → confirmado: `{"trabajoId":"40a8209e-…"}`, estado `completed` en `pgboss.job`; con `fallar: true` → «rollback solicitado» y 0 filas con ese mensaje; el worker registró `prueba.eco.procesado` con ese `trabajoId` |
 
 Sin hallazgos de código. Observación para T19/orquestación: `docker compose … up migrador` ya corría con las URLs de `compose.dev.yml` sin cambios; `pnpm --filter @regalos/db run migrar` fuera de Docker necesita `DATABASE_URL` del migrador (no la de `regalos_app`).
+
+## T19a · `comprobarSesion` alcanzada y supuestos de lectura del SQL (tester)
+
+Postgres 18 propio (`COMPOSE_PROJECT_NAME=regalos_t19a`, puerto 5543, solo el servicio `postgres`, apagado con `down -v`); migraciones con `DATABASE_URL` del migrador. Archivo nuevo: `packages/db/test/comprobar-sesion.pg.test.ts`. No se tocó `src/`; no se corrieron mutantes (T19b).
+
+| Comprobación | Comando | Resultado |
+| --- | --- | --- |
+| (1) Funciones de la base (`t19a_cambia_rol`, `_tienda`, `_ambito`; admin, `EXECUTE` solo a `app_*`, creadas y borradas en la prueba) dentro de `enTienda(T2)`, `enPlataforma` y `enPublico`, 18 alteraciones sin restaurar | `pnpm exec vitest run --config vitest.pg.config.ts test/comprobar-sesion.pg.test.ts` (en `packages/db`) | verde: `ContextoAlterado` de mensaje fijo y sin `cause` (la función sí corrió: la guarda no la vio), nota insertada antes sin confirmar, backend de la conexión terminado (`pg_stat_activity`), envoltorio siguiente limpio; control: una función que deja la sesión igual se confirma |
+| (2) `SET [LOCAL\|SESSION] client_encoding …` y `SET [LOCAL\|SESSION] NAMES …` (27 variantes: mayúsculas, comillas, `U&"…"`, comentarios, `;`, `$$`, `enPlataforma`, `enPublico`) | ídem | **rojo, esperado hasta T19b**: 27 fallos, todos porque la sentencia llega a Postgres y corre (`esSesionAlterada` falso); las 10 variantes legítimas (literal, comentario, alias, CTE `names`, `SHOW`, `current_setting`) pasan |
+| (3) `standard_conforming_strings` como `regalos_app` (`SHOW`), en `pg_db_role_setting` (base y roles) y dentro de los tres envoltorios (`on`, `length('a\nb') = 4`, `client_encoding = UTF8`) | ídem | verde (5 de 5) |
+| Resto de `test:pg` | `pnpm --filter @regalos/db test:pg`; `pnpm --filter @regalos/tests-aislamiento test:pg` | db: 543 verdes y los 27 rojos de (2); aislamiento: 194 de 194 |
+| Lint y tipos | `pnpm lint`; `pnpm typecheck` | 0 errores; 18/18 |
+
+Mutantes de `comprobarSesion` que quedan sin matar (equivalentes): `!s` (el `SELECT` sin `FROM` siempre trae una fila) y `s.inicio !== inicio` (una transacción abierta no cambia su `transaction_timestamp`; terminarla y abrir otra lo impide la guarda, que lanza `ContextoAlterado` antes de `comprobarSesion`).
