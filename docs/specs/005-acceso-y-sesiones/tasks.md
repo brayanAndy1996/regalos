@@ -45,7 +45,8 @@
 | T18 | backend / devops | según el archivo | T18c | — | — | — | hecha |
 | T19 | tester | Opus · high | T16 (o T18) | — | — | — | hecha |
 | T19c | backend | Opus · high | T19 | — | — | — | hecha |
-| T20 | devops | Sonnet · medium | T19, T19c | — | — | — | pendiente |
+| T20 | devops | Sonnet · medium | T19, T19c | — | — | — | hecha |
+| T20b | backend | Sonnet · medium | T20 | — | — | — | hecha |
 | T21 | tester | Opus · high | T20 | — | — | — | pendiente |
 | T22 | arquitecto | Opus · high | T21 | — | — | — | pendiente |
 | T23 | devops | Sonnet · medium | T22 | — | — | — | pendiente |
