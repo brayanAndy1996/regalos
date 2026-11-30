@@ -5,6 +5,16 @@ import regalos from './eslint-plugin-regalos/index.mjs';
 const TS = ['**/*.{ts,tsx,mts,cts}'];
 const CODIGO = ['**/*.{ts,tsx,mts,cts,js,mjs,cjs}'];
 
+// Spec 004 · Carpetas donde se importa `enPlataforma`: la capa de plataforma y las pruebas contra Postgres real.
+// `packages/db` ya está autorizado por la regla; `tests/aislamiento` es el paquete de CO-09 y de los roles.
+export const carpetasEnPlataforma = [
+  'packages/aplicacion/src/plataforma',
+  'packages/aplicacion/test',
+  'apps/api/test',
+  'apps/worker/test',
+  'tests/aislamiento',
+];
+
 export const ignorados = [
   '**/dist/**',
   '**/.next/**',
@@ -24,7 +34,7 @@ export default tseslint.config(
     plugins: { regalos },
     rules: {
       'regalos/dinero-sin-flotantes': 'error',
-      'regalos/aislamiento-db': 'error',
+      'regalos/aislamiento-db': ['error', { carpetasEnPlataforma }],
       'regalos/whatsapp-envoltorio': 'error',
       'regalos/sin-process-env': 'error',
       'regalos/zona-horaria': 'error',

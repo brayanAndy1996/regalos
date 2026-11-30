@@ -5,6 +5,11 @@
     "typecheck": { "dependsOn": ["^build"] },
     "lint": {},
     "test": { "dependsOn": ["^build"] },
+    "test:pg": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "passThroughEnv": ["ENTORNO", "DATABASE_URL", "DATABASE_URL_COLA", "DATABASE_URL_MIGRADOR", "DATABASE_URL_ADMIN"]
+    },
     "dev": { "cache": false, "persistent": true }
   }
 }

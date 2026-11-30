@@ -12,6 +12,7 @@
     "lint": "node packages/config/bin/lint.mjs",
     "reglas": "node packages/config/bin/reglas.mjs",
     "test": "turbo run test",
+    "test:pg": "turbo run test:pg",
     "dev": "turbo run dev",
     "dev:docker": "docker compose -f infra/compose.dev.yml up --build",
     "dev:docker:bajar": "docker compose -f infra/compose.dev.yml down",

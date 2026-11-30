@@ -1,10 +1,14 @@
 export type { Entorno } from './entorno.js';
 export {
   esquemaApi,
+  esquemaDb,
   esquemaMigraciones,
+  esquemaPruebasDb,
   esquemaWorker,
   type ConfigApi,
+  type ConfigDb,
   type ConfigMigraciones,
+  type ConfigPruebasDb,
   type ConfigWorker,
 } from './esquemas.js';
 export { cargarConfig, cargarConfigOSalir, ErrorConfig, type ProcesoSalida } from './cargar.js';
