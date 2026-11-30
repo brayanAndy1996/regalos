@@ -34,15 +34,16 @@ async function relacionesExpuestas(c: Cliente): Promise<string[]> {
 
 /** Políticas de public y publico que dejan pasar más de lo debido. */
 async function politicasPermisivas(c: Cliente): Promise<string[]> {
-  const { rows } = await c.query<{ tabla: string; politica: string; roles: string[]; usar: string | null; chequeo: string | null }>(
-    `SELECT p.polrelid::regclass::text AS tabla, p.polname AS politica,
+  const { rows } = await c.query<{ tabla: string; politica: string; cmd: string; roles: string[]; usar: string | null; chequeo: string | null }>(
+    `SELECT p.polrelid::regclass::text AS tabla, p.polname AS politica, p.polcmd AS cmd,
             ARRAY(SELECT CASE WHEN r = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(r)::text END FROM unnest(p.polroles) r ORDER BY 1)::text[] AS roles,
             pg_get_expr(p.polqual, p.polrelid) AS usar, pg_get_expr(p.polwithcheck, p.polrelid) AS chequeo
        FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid JOIN pg_namespace n ON n.oid = c.relnamespace
       WHERE n.nspname IN ('public', 'publico') AND p.polpermissive
       ORDER BY 1, 2`,
   );
-  const permitidos = new Set(['app_tienda', 'app_plataforma', 'app_publico', 'regalos_migrador']);
+  // `regalos_vistas` (dueña de las vistas de `publico`, ADR 0019) solo puede leer `tiendas` con `estado = 'activa'`.
+  const permitidos = new Set(['app_tienda', 'app_plataforma', 'app_publico', 'regalos_migrador', 'regalos_vistas']);
   const sinTolerancia = /current_setting\(\s*'[^']*'(::text)?\s*,\s*true\s*\)/i;
   const constante = /^[(\s]*(true|'t'::boolean|'true'::boolean|\d+\s*=\s*\d+|NOT\s+false)[)\s]*$/i;
   const malas: string[] = [];
@@ -50,6 +51,10 @@ async function politicasPermisivas(c: Cliente): Promise<string[]> {
     const id = `${p.tabla}.${p.politica}`;
     const expresiones = [p.usar, p.chequeo].filter((e): e is string => e !== null);
     if (p.roles.some((r) => !permitidos.has(r))) malas.push(`${id}: roles ${p.roles.join(',')}`);
+    if (p.roles.includes('regalos_vistas')) {
+      const soloActivas = /^(public\.)?tiendas$/.test(p.tabla) && p.cmd === 'r' && p.chequeo === null && /^\(?estado = 'activa'(::text)?\)?$/.test(p.usar ?? '');
+      if (!soloActivas || p.roles.length !== 1) malas.push(`${id}: regalos_vistas fuera de SELECT sobre tiendas activas`);
+    }
     if (expresiones.some((e) => sinTolerancia.test(e))) malas.push(`${id}: current_setting con missing_ok`);
     if (expresiones.some((e) => constante.test(e))) malas.push(`${id}: expresión constante`);
     if (p.roles.includes('app_tienda')) {
@@ -124,10 +129,12 @@ describe('oculto 5 · tabla o política que escapa a semgrep y al catálogo', ()
         CREATE POLICY de_la_cola ON public.notas_prueba TO regalos_cola USING (tienda_id = current_setting('app.tienda_id')::uuid);
         CREATE POLICY sin_tienda ON public.tiendas TO app_tienda USING (estado = 'activa');
         CREATE POLICY chequeo_abierto ON public.notas_prueba FOR INSERT TO app_tienda WITH CHECK ('t'::boolean);
+        CREATE POLICY vistas_ancha ON public.notas_prueba FOR SELECT TO regalos_vistas USING (tienda_id IS NOT NULL);
+        CREATE POLICY vistas_escribe ON public.tiendas FOR UPDATE TO regalos_vistas USING (estado = 'activa');
       `);
       return politicasPermisivas(c);
     });
-    for (const p of ['sin_to', 'tolerante', 'uno_igual_uno', 'con_o', 'de_la_cola', 'sin_tienda', 'chequeo_abierto']) {
+    for (const p of ['sin_to', 'tolerante', 'uno_igual_uno', 'con_o', 'de_la_cola', 'sin_tienda', 'chequeo_abierto', 'vistas_ancha', 'vistas_escribe']) {
       expect(halladas.some((m) => m.includes(`.${p}:`)), `no detectó ${p}`).toBe(true);
     }
   });

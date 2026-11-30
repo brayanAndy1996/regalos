@@ -29,7 +29,15 @@ async function rechazadaPorTerminada(promesa: Promise<unknown>): Promise<void> {
     (v) => ({ resuelta: v }),
     (e: unknown) => e,
   );
-  expect(r).toBeInstanceOf(db.TransaccionTerminada);
+  // Drizzle envuelve el error del cliente en DrizzleQueryError: la causa es la `TransaccionTerminada`.
+  const cadena: unknown[] = [];
+  for (let e: unknown = r; typeof e === 'object' && e !== null && cadena.length < 6; e = (e as { cause?: unknown }).cause) {
+    cadena.push(e);
+  }
+  expect(
+    cadena.some((e) => e instanceof db.TransaccionTerminada),
+    String(r),
+  ).toBe(true);
 }
 
 /** Ocupa todas las conexiones del pool con envoltorios de T1 abiertos mientras corre `fn`. */

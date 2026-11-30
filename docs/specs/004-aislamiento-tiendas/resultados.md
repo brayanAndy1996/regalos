@@ -114,3 +114,41 @@ Sobrevivientes nuevos (equivalentes o sin camino observable; una línea por grup
 - **`comprobarSesion` 366 (8 mutantes), 380, 381, 405, 406, 417, 422**: es la segunda línea de defensa, que antes cazaba `SET ROLE`/`set_config` hechos dentro de la función. Con la guarda de T17b esas sentencias ya no llegan a Postgres, así que ningún SQL que pase por `tx` puede dejar el rol, la tienda o el ámbito cambiados (`UPDATE pg_settings` afecta 0 filas). Sin una vía de escape no hay forma de llegar a esas ramas desde las pruebas, y `src/` no se toca. Para T19: conservarla como defensa en profundidad justificada, o quitarla.
 
 Pendiente de la orquestación: `packages/db/.stryker-tmp` (carpetas `sandbox-*` de Stryker) sigue en disco; el hook del rol tester impide borrarlo (`rm` bloqueado por «solo escribe pruebas y docs/specs/*/resultados.md»). Ya está ignorado por git y por ESLint (T17c), así que no estorba.
+
+## T18 · Verificación final (tester, 2026-11-30)
+
+Postgres 18 propio (`COMPOSE_PROJECT_NAME=regalos-t18`, puerto 55420, `ENTORNO=prueba`), migraciones con el migrador; api y worker levantados con `docker compose -f infra/compose.dev.yml up -d --build migrador api worker` (imágenes reales del `Dockerfile`; el panel y el marketplace no entran en 004). Apagado con `down -v` al terminar. `src/` no cambió desde T17d (`git log 8bedc77..HEAD -- packages/db/src` vacío): cobertura (100 % líneas, ramas 96,09 %) y mutantes (87,90 %) de T17d siguen vigentes y no se repitieron.
+
+### Escenarios ocultos (T8, 6 archivos, 75 pruebas)
+
+Primera corrida (`vitest run` con la config de `holdout/`): 71 de 75; 4 fallos, **los 4 por defectos de los propios ocultos, no del código** (no es sobreajuste: el código se comporta como pide la spec):
+- 03 (3 pruebas): esperaban `error instanceof TransaccionTerminada`, pero Drizzle envuelve el error del cliente en `DrizzleQueryError` y la `TransaccionTerminada` va en `cause` (como ya aceptan `pool.pg.test.ts` y `mutantes-t17.pg.test.ts`). Se corrigió la aserción para recorrer la cadena de `cause`; sigue exigiendo que el `tx` escapado no ejecute nada, ni con el pool ocupado por T1.
+- 05 (1 prueba): la lista `permitidos` de roles en políticas se escribió antes de que el ADR 0019 fijara `regalos_vistas` (política `tiendas_vistas`, `FOR SELECT TO regalos_vistas USING (estado = 'activa')`, que es lo que sostiene la vista pública, CA-6). Se agregó `regalos_vistas` solo para esa forma exacta (tabla `tiendas`, `SELECT`, sin `WITH CHECK`, `estado = 'activa'`, único rol) y dos formas malas nuevas al detector (`vistas_ancha` sobre `notas_prueba`, `vistas_escribe` con `UPDATE`) que deben marcarse.
+Segunda corrida: 6 archivos, **75 de 75** en verde. Pasaron a regresión con `git mv` a `tests/aislamiento/test/regresion/NN-….pg.test.ts` (más `comun.ts`); se retiraron `vitest.config.ts` y `tsconfig.json` de `holdout/` (su README apunta a la nueva ruta); `drizzle-orm` 0.45.4 (ya en el lockfile) se agregó a las dependencias de `@regalos/tests-aislamiento`.
+
+### Suites
+
+| Comprobación | Comando | Resultado |
+| --- | --- | --- |
+| `test:pg` de db | `pnpm --filter @regalos/db test:pg` | 14 archivos, 508 de 508 |
+| `test:pg` de aislamiento (con regresión) | `pnpm --filter @regalos/tests-aislamiento test:pg` | 14 archivos, 194 de 194 (119 + 75) |
+| Unitarias, hooks y reglas | `pnpm test` (21 tareas), `pnpm test:hooks`, `pnpm reglas` | 21/21; 38/38; semgrep y gitleaks sin violaciones |
+| Lint y tipos | `pnpm lint` (salida 0); `pnpm typecheck` (18/18); `tsc --noEmit` ad hoc sobre `regresion/` | 0 errores |
+
+### Criterios con evidencia
+
+| CA | Evidencia |
+| --- | --- |
+| CA-1, CA-2 | `co-09.pg.test.ts` y `en-tienda.pg.test.ts`; ocultos 01 (filtros amplios, `RETURNING`, `INSERT … SELECT`, subconsultas) |
+| CA-3 | `sin-envoltorio.pg.test.ts`, `pool.pg.test.ts` (conexión devuelta con `current_user = regalos_app` y `app.tienda_id` vacío); oculto 03; `curl localhost:33000/api/salud` antes y después de la suite y del encolado → `{"estado":"ok","base":"ok"}` (api como `regalos_app`) |
+| CA-4 | `en-tienda.pg.test.ts`; oculto 06 (ausente, vacío, inválido) |
+| CA-5 | `pool.pg.test.ts` (40 `enTienda` simultáneos, pool de 10) y oculto 03 con el pool ocupado |
+| CA-6 | `en-publico.pg.test.ts`, `co-09.pg.test.ts`; oculto 04 (`app_publico` solo `SELECT` en `publico`) |
+| CA-7 | `en-plataforma.pg.test.ts`; regla de lint de importación en `pnpm lint` |
+| CA-8 | `errores.pg.test.ts`, `ronda2.adv2.pg.test.ts`: `codigo: "42501"`, sin nombre de tienda, ids ni `detail` |
+| CA-9 | `catalogo.pg.test.ts`; oculto 05 (tabla sin `FORCE`, vistas, particiones, columnas sueltas) |
+| CA-10 | `roles.pg.test.ts`; oculto 04 |
+| CA-11 | pruebas de semgrep de `packages/config` y `contexto.tipos.test.ts` dentro de `pnpm test`; `pnpm reglas` sin violaciones |
+| CA-12 | `pnpm lint` y `pnpm typecheck` en 0; `apps/api/src/eco.ts` no existe; `exportaciones.test.ts` (sin `obtenerDb`, `obtenerPool`, `urlBase`); con api y worker reales: script `encolarEco` con `enPlataforma` (origen `verificacion-final`) → confirmado: `{"trabajoId":"40a8209e-…"}`, estado `completed` en `pgboss.job`; con `fallar: true` → «rollback solicitado» y 0 filas con ese mensaje; el worker registró `prueba.eco.procesado` con ese `trabajoId` |
+
+Sin hallazgos de código. Observación para T19/orquestación: `docker compose … up migrador` ya corría con las URLs de `compose.dev.yml` sin cambios; `pnpm --filter @regalos/db run migrar` fuera de Docker necesita `DATABASE_URL` del migrador (no la de `regalos_app`).
