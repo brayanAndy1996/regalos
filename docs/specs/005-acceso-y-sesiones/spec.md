@@ -1,5 +1,5 @@
 # 005 · Acceso y sesiones
-Nivel: A · Estado: borrador · Requerimientos: RF-002, RF-004, RF-006, RNF-12, CO-09 · ADR: 0008, 0010, 0011, 0019
+Nivel: A · Estado: aprobada (2026-11-30) · Requerimientos: RF-002, RF-004, RF-006, RNF-12, CO-09 · ADR: 0008, 0010, 0011, 0019, 0020
 
 ## Objetivo
 
@@ -33,7 +33,7 @@ Resultado → **A**: TDD, ocultos, adversarial, mutantes y revisión final del a
 
 ## Criterios de aceptación
 
-Datos inventados: T1 «Florería Rosa» `0192f0a0-0000-7000-8000-000000000001` y T2 «Peluches Amor» `…-000000000002`, ambas activas. Usuarios: Ana Inventada (dueño T1, `987654321`), Beto Inventado (vendedor T1, `987654322`), Carla Inventada (dueño T2, `987654323`), Dante Inventado (administrador, `987654324`), Elsa Inventada (operador, `987654325`), Fito Inventado (repartidor, `987654326`). Contraseña `clave-INVENTADA-123`; nueva `otra-CLAVE-456`; celular inexistente `987654399`; ataque `https://ataque.example`. Los tiempos corren con el `Reloj` simulado. Los valores marcados «PA-n» siguen la opción recomendada y cambian si el usuario elige otra.
+Datos inventados: T1 «Florería Rosa» `0192f0a0-0000-7000-8000-000000000001` y T2 «Peluches Amor» `…-000000000002`, ambas activas. Usuarios: Ana Inventada (dueño T1, `987654321`), Beto Inventado (vendedor T1, `987654322`), Carla Inventada (dueño T2, `987654323`), Dante Inventado (administrador, `987654324`), Elsa Inventada (operador, `987654325`), Fito Inventado (repartidor, `987654326`). Contraseña `clave-INVENTADA-123`; nueva `otra-CLAVE-456`; celular inexistente `987654399`; ataque `https://ataque.example`. Los tiempos corren con el `Reloj` simulado. Los valores marcados «PA-n» siguen la opción (a) que el usuario eligió el 2026-11-30 (Decisiones del usuario).
 
 **Ingreso y sesión**
 
@@ -104,12 +104,14 @@ Mutation testing sobre `packages/aplicacion/src/acceso/`, `apps/api/src/acceso/`
 
 ## Preguntas abiertas
 
-- **PA-1 · Contraseñas**: **(a)** mínimo 8 caracteres, máximo 128, cualquier carácter, sin reglas de composición y rechazando una lista de comunes (NIST 800-63B) · (b) mínimo 12, sin composición (ASVS 4 nivel 1) · (c) mínimo 8 con mayúscula, número y símbolo. Recomiendo (a): se escriben en el celular y el límite de intentos frena la fuerza bruta.
-- **PA-2 · Duración de la sesión**: **(a)** tienda y repartidor: se cierra tras 30 días sin uso y a los 90 días del ingreso; administrador y operador: tras 12 h sin uso · (b) 30 días sin uso y 90 de máximo para todos · (c) 7 días fijos para todos. Recomiendo (a): administrador y operador ven datos de todos los clientes.
-- **PA-3 · Intentos fallidos**: **(a)** 5 fallos seguidos por celular o 30 por IP en 15 min → espera de 15 min · (b) bloqueo hasta que el administrador lo libere · (c) espera creciente de 1, 5, 15 y 60 min. Recomiendo (a): frena la fuerza bruta sin que nadie tenga que desbloquear.
-- **PA-4 · Quién crea y administra cuentas**: **(a)** el administrador crea dueños y cuentas de plataforma y administra a todos; el dueño crea, suspende, reactiva y elimina a su vendedor y le genera enlaces · (b) solo el administrador crea y administra todas; el dueño solo ve a su vendedor. Recomiendo (a): el dueño no depende del administrador para su vendedor.
-- **PA-5 · Revocar sesiones**: **(a)** «salir», «cerrar mis otras sesiones» y, para dueño y administrador, «cerrar las sesiones de este usuario» · (b) además, ver la lista de sesiones abiertas con dispositivo y último uso y cerrar una por una. Recomiendo (a): suspender ya corta todo y (b) guarda datos del dispositivo.
+Ninguna.
 
 ## Decisiones del usuario
 
 - 2026-11-29 (P8, puerta humana 2): ingreso con celular y contraseña; se recupera con un enlace que envía el administrador por WhatsApp.
+- 2026-11-30 (aprobación de la spec, opción (a) en las cinco):
+  - **PA-1 · Contraseñas**: mínimo 8 caracteres, máximo 128, cualquier carácter, sin reglas de composición y rechazando una lista de comunes (NIST 800-63B). Descartadas: (b) mínimo 12 sin composición; (c) mínimo 8 con mayúscula, número y símbolo.
+  - **PA-2 · Duración de la sesión**: tienda y repartidor, se cierra tras 30 días sin uso y a los 90 días del ingreso; administrador y operador, tras 12 h sin uso. Descartadas: (b) 30 y 90 días para todos; (c) 7 días fijos.
+  - **PA-3 · Intentos fallidos**: 5 fallos seguidos por celular o 30 por IP en 15 min → espera de 15 min. Descartadas: (b) bloqueo hasta que el administrador lo libere; (c) espera creciente.
+  - **PA-4 · Quién crea y administra cuentas**: el administrador crea dueños y cuentas de plataforma y administra a todos; el dueño crea, suspende, reactiva y elimina a su vendedor y le genera enlaces. Descartada: (b) solo el administrador.
+  - **PA-5 · Revocar sesiones**: «salir», «cerrar mis otras sesiones» y, para dueño y administrador, «cerrar las sesiones de este usuario». Descartada: (b) lista de sesiones con dispositivo y cierre una por una.
