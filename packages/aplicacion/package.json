@@ -25,6 +25,7 @@
     "@regalos/integraciones": "workspace:*",
     "@regalos/contracts": "workspace:*",
     "zod": "4.6.7",
+    "drizzle-orm": "0.45.4",
     "@node-rs/argon2": "2.2.2"
   },
   "devDependencies": {

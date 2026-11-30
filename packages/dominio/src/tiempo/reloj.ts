@@ -11,12 +11,19 @@ export interface RelojSimulado extends Reloj {
 /** Reloj de producción: la hora real. */
 export const relojDelSistema: Reloj = {
   ahora(): Date {
-    throw new Error('no implementado');
+    return new Date();
   },
 };
 
 /** Reloj de pruebas que arranca en `inicio` y avanza con `avanzar(ms)`. */
 export function relojSimulado(inicio: Date): RelojSimulado {
-  void inicio;
-  throw new Error('no implementado');
+  let actual = inicio.getTime();
+  return {
+    ahora(): Date {
+      return new Date(actual);
+    },
+    avanzar(milisegundos: number): void {
+      actual += milisegundos;
+    },
+  };
 }
