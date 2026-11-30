@@ -31,9 +31,9 @@
 | T17d | tester | Opus · high | T17b | — | — | — | hecha |
 | T18 | tester | Opus · high | T17d | — | — | — | hecha |
 | T19 | arquitecto | Opus · high | T18 | — | — | — | devuelta: se cierra tras T19a a T19c |
-| T19a | tester | Opus · high | T19 | sí | — | T19c | pendiente |
-| T19b | backend | Sonnet · medium | T19a | — | — | T19c | pendiente |
-| T19c | devops | Haiku · medium | T19 | — | — | T19a, T19b | pendiente |
+| T19a | tester | Opus · high | T19 | sí | — | T19c | hecha |
+| T19b | backend | Sonnet · medium | T19a | — | — | T19c | hecha |
+| T19c | devops | Haiku · medium | T19 | — | — | T19a, T19b | hecha |
 | T20 | devops | Sonnet · medium | T19 | — | — | — | pendiente |
 | T21 | arquitecto | Opus · high | T19 | — | — | T20 | condicional |
 
