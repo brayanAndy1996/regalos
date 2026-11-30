@@ -105,7 +105,7 @@ describe('EO-4 · sin enumeración de cuentas', () => {
       ['mal formado', await medir('abc-123', CLAVE)],
     ];
     for (const [nombre, ms] of otros) {
-      expect(ms, `${nombre}: ${ms.toFixed(1)} ms contra ${existente.toFixed(1)} ms de una clave errada`).toBeGreaterThanOrEqual(existente * 0.5);
+      expect(ms, `${nombre}: ${Math.round(ms)} ms contra ${Math.round(existente)} ms de una clave errada`).toBeGreaterThanOrEqual(existente * 0.5);
     }
   });
 });

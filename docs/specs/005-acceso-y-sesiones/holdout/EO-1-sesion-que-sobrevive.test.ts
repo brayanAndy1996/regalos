@@ -16,7 +16,6 @@ import {
   esNoAutenticado,
   privadas,
   sinCookie,
-  tokenDe,
   usarMundo,
   type Persona,
 } from './comun.js';

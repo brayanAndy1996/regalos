@@ -18,7 +18,8 @@ export default {
   },
   test: {
     include: ['EO-*.test.ts'],
-    globalSetup: ['./preparar.mjs'],
+    // `HOLDOUT_SIN_COMPILAR=1` omite la compilación: se lee aquí (los archivos de config pueden leer el entorno) y no en `preparar.mjs`.
+    globalSetup: process.env.HOLDOUT_SIN_COMPILAR === '1' ? [] : ['./preparar.mjs'],
     env: {
       ENTORNO: 'desarrollo',
       DATABASE_URL: `postgres://regalos_app:regalos_app_dev@${base}`,

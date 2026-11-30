@@ -70,7 +70,7 @@ describe.skipIf(!conBase)('políticas de app_acceso (Postgres real)', () => {
 
     it('crea un administrador (sin tienda) y un dueño de otra tienda', async () => {
       await enAcceso(global(), async (tx) => {
-        await tx.execute(sql`INSERT INTO public.usuarios (tienda_id, rol, nombre, celular) VALUES (NULL, 'administrador', 'Gus Inventado', ${CELULAR_LIBRE})`);
+        await tx.execute(sql`INSERT INTO public.usuarios (tienda_id, rol, nombre, celular, creado_en, actualizado_en) VALUES (NULL, 'administrador', 'Gus Inventado', ${CELULAR_LIBRE}, ${ahora}::timestamptz, ${ahora}::timestamptz)`);
       });
       expect(await contar('usuarios', "rol = 'administrador'")).toBe(2);
     });
@@ -177,7 +177,7 @@ describe.skipIf(!conBase)('políticas de app_acceso (Postgres real)', () => {
     it('INSERT de un vendedor de su tienda → permitido cuando el cupo está libre (Beto eliminado)', async () => {
       await ejecutarComoAdmin("UPDATE public.usuarios SET estado = 'eliminado' WHERE id = $1", [BETO.id]);
       const n = await enAcceso(deTienda(T1.id), (tx) =>
-        afectadas(tx, sql`INSERT INTO public.usuarios (tienda_id, rol, nombre, celular) VALUES (${T1.id}, 'vendedor', 'Gus Inventado', ${CELULAR_LIBRE})`),
+        afectadas(tx, sql`INSERT INTO public.usuarios (tienda_id, rol, nombre, celular, creado_en, actualizado_en) VALUES (${T1.id}, 'vendedor', 'Gus Inventado', ${CELULAR_LIBRE}, ${ahora}::timestamptz, ${ahora}::timestamptz)`),
       );
       expect(n).toBe(1);
     });
@@ -192,7 +192,7 @@ describe.skipIf(!conBase)('políticas de app_acceso (Postgres real)', () => {
       const antes = await contar('usuarios');
       const codigo = await sqlstateDe(
         enAcceso(deTienda(T1.id), (tx) =>
-          tx.execute(sql.raw(`INSERT INTO public.usuarios (tienda_id, rol, nombre, celular) VALUES (${tienda}, ${rol}, 'Gus Inventado', '${CELULAR_LIBRE}')`)),
+          tx.execute(sql.raw(`INSERT INTO public.usuarios (tienda_id, rol, nombre, celular, creado_en, actualizado_en) VALUES (${tienda}, ${rol}, 'Gus Inventado', '${CELULAR_LIBRE}', '${ahora}', '${ahora}')`)),
         ),
       );
       expect(codigo).toBe('42501');

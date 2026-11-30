@@ -6,6 +6,5 @@ import { fileURLToPath } from 'node:url';
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
 export default function preparar() {
-  if (process.env.HOLDOUT_SIN_COMPILAR === '1') return;
   execFileSync('pnpm', ['--filter', '@regalos/api...', 'build'], { cwd: raiz, stdio: 'inherit' });
 }
