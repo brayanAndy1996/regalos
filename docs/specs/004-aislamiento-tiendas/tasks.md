@@ -25,8 +25,10 @@
 | T14 | backend / devops | según el archivo | T13 | — | — | — | hecha |
 | T15 | adversario | Opus · high | T14 | — | sí | — | hecha |
 | T16 | backend / devops | según el archivo | T15 | — | — | — | hecha |
-| T17 | tester | Opus · high | T14 (o T16) | — | — | — | pendiente |
-| T18 | tester | Opus · high | T17 | — | — | — | pendiente |
+| T17 | tester | Opus · high | T14 (o T16) | — | — | — | hecha |
+| T17b | backend | Opus · high | T17 | — | — | T17c | pendiente |
+| T17c | devops | Haiku · medium | T17 | — | — | T17b | pendiente |
+| T18 | tester | Opus · high | T17b, T17c | — | — | — | pendiente |
 | T19 | arquitecto | Opus · high | T18 | — | — | — | pendiente |
 | T20 | devops | Sonnet · medium | T19 | — | — | — | pendiente |
 | T21 | arquitecto | Opus · high | T19 | — | — | T20 | condicional |
@@ -135,9 +137,21 @@ Hacer: con Postgres de `pnpm dev:docker`, correr `pnpm --filter @regalos/db cobe
 Hecho cuando: cobertura ≥ 90 % por archivo (líneas y ramas) y mutantes muertos ≥ 80 %; `pnpm lint` y `pnpm typecheck` en verde
 Escalamientos: si un mutante solo muere cambiando producción, lo reporta
 
+### T17b · Cerrar B-4 en el envoltorio (backend)
+Contexto: `spec.md` (CA-8); `docs/adr/0019-roles-postgres-y-envoltorios.md` (guarda de transacción); `packages/db/src/envoltorios.ts`; `packages/db/test/ronda2.adv2.pg.test.ts` (solo la prueba B-4, no se edita)
+Hacer: ampliar la guarda de `ClienteProtegido.query`, que ya rechaza `COMMIT`/`ROLLBACK`/`BEGIN`, para que mire el SQL final que llega a Postgres (no el código fuente), sin distinguir mayúsculas, comentarios ni espacios: rechazar `set_config` (también como identificador entre comillas o con escapes `U&"…"`), `SET [SESSION|LOCAL] ROLE`, `SET SESSION AUTHORIZATION`, `RESET`, `DISCARD`, `DO` y `EXECUTE`; error propio sin el texto del SQL. Lo único que cambia sesión es el envoltorio, por una vía interna que no pasa por la guarda
+Hecho cuando: B-4 y el resto de `test:pg` de db en verde; `pnpm --filter @regalos/db mutantes` arranca; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si una prueba legítima del repo usa alguna de esas sentencias, lo reporta sin tocar la prueba
+
+### T17c · `.stryker-tmp` ignorado (devops)
+Contexto: `.gitignore`; `eslint.config.mjs`; `packages/config/eslint-base.mjs`
+Hacer: ignorar `**/.stryker-tmp/` en git y en ESLint (los dos), sin tocar reglas
+Hecho cuando: con un `.stryker-tmp` de ejemplo en `packages/db`, `git status` no lo lista y `pnpm lint` no lo mira
+Escalamientos: —
+
 ### T18 · Verificación final (tester)
 Contexto: `spec.md` (Criterios); `docs/specs/004-aislamiento-tiendas/holdout/`; `docs/specs/004-aislamiento-tiendas/resultados.md`
-Hacer: correr los ocultos y toda la suite contra Postgres real (`pnpm dev:docker` y CI 2), verificar cada CA con evidencia (incluido `/api/salud` y el worker con `prueba.eco`), pasar los ocultos a la suite como regresión
+Hacer: correr los ocultos y toda la suite contra Postgres real (`pnpm dev:docker` y CI 2), volver a correr cobertura y mutantes de db (con B-4 ya verde), verificar cada CA con evidencia (incluido `/api/salud` y el worker con `prueba.eco`), pasar los ocultos a la suite como regresión
 Hecho cuando: cada CA con evidencia en `resultados.md`; ocultos en verde (si fallan con visibles en verde, hallazgo de sobreajuste)
 Escalamientos: —
 
