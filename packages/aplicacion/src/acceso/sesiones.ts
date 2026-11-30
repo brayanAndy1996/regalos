@@ -54,6 +54,17 @@ export async function cambiarContrasena(
 
   const nuevoHash = await hashearContrasena(entrada.nueva);
   await enGlobal(async (tx) => {
+    // La actual se verificó fuera de esta transacción: con la fila bloqueada se comprueba que el hash sigue siendo el
+    // verificado y el usuario sigue activo, o un `restablecer` que terminó antes quedaría pisado por una clave vieja (H-42).
+    const [vigente] = await filas<{ hash_contrasena: string | null; estado: string }>(
+      tx,
+      sql`SELECT hash_contrasena, estado FROM usuarios WHERE id = ${id} FOR UPDATE`,
+    );
+    if (vigente?.estado !== 'activo') throw errorConNombre('NO_AUTENTICADO');
+    if (vigente.hash_contrasena !== propia.hash_contrasena) {
+      deps.log.warn('acceso.fallo', { motivo: 'contrasena_actual', usuarioId: id, rol });
+      throw errorConNombre('CREDENCIALES_INVALIDAS');
+    }
     await tx.execute(
       sql`UPDATE usuarios SET hash_contrasena = ${nuevoHash}, actualizado_en = ${marca(ahora)} WHERE id = ${id}`,
     );

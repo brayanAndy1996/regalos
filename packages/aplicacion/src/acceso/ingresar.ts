@@ -87,18 +87,25 @@ export async function ingresar(deps: DepsAcceso, entrada: EntradaIngresar): Prom
   const venceEn = new Date(ahora.getTime() + politica.duracionMaximaMs);
   const venceInactividad = new Date(ahora.getTime() + politica.inactividadMs);
   await enGlobal(async (tx) => {
-    // Argon2 corrió fuera de la transacción: con la fila bloqueada, un cambio de contraseña en curso termina antes
-    // de comprobar o espera a que esta sesión exista para borrarla (H-38).
-    const [vigente] = await filas<{ hash_contrasena: string | null }>(
+    // Argon2 corrió fuera de la transacción: con la fila bloqueada, un cambio de contraseña, una suspensión o una baja en
+    // curso termina antes de comprobar, o espera a que esta sesión exista para borrarla (H-38, H-45). Se vuelve a mirar
+    // todo lo que justificó el ingreso: el hash y el estado del usuario.
+    const [vigente] = await filas<{ hash_contrasena: string | null; estado: EstadoUsuario }>(
       tx,
-      sql`SELECT hash_contrasena FROM usuarios WHERE id = ${usuario.id} FOR SHARE`,
+      sql`SELECT hash_contrasena, estado FROM usuarios WHERE id = ${usuario.id} FOR SHARE`,
     );
-    if (vigente?.hash_contrasena !== usuario.hash_contrasena) {
+    if (vigente?.hash_contrasena !== usuario.hash_contrasena || vigente.estado === 'eliminado') {
       deps.log.warn('acceso.fallo', { motivo: 'credenciales', usuarioId: usuario.id, rol: usuario.rol });
       throw errorConNombre('CREDENCIALES_INVALIDAS');
     }
-    await reiniciarConteo(tx, claveDeCelular(usuario.celular));
+    if (vigente.estado !== 'activo') {
+      deps.log.warn('acceso.fallo', { motivo: 'suspendido', usuarioId: usuario.id, rol: usuario.rol });
+      throw errorConNombre('ACCESO_SUSPENDIDO');
+    }
+    // Orden de bloqueo fijo (H-43): usuario, luego la fila de la IP y después la del celular; es el mismo orden en que el
+    // paso 1 las reserva (IP y celular), así dos ingresos simultáneos nunca se esperan en cruz.
     await devolverIntento(tx, claveDeIp(entrada.ip), LIMITE_POR_IP);
+    await reiniciarConteo(tx, claveDeCelular(usuario.celular));
     await tx.execute(
       sql`INSERT INTO sesiones (usuario_id, token_hash, creada_en, ultimo_uso_en, vence_inactividad_en, vence_en)
             VALUES (${usuario.id}, ${hashDeToken(token)}, ${marca(ahora)}, ${marca(ahora)},

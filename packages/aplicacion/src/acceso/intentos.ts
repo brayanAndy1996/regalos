@@ -55,20 +55,21 @@ type FilaConteo = { fallos: number; ventana_ms: string; bloqueo_ms: string | nul
  * Cuenta un intento de la clave. `true` si la clave está bloqueada (el intento no cuenta ni se atiende); si no, suma
  * uno (la ventana corre desde el primer intento) y, al llegar al límite, bloquea 15 min. Un intento más allá de la
  * ventana la reinicia. Vigencias `[inicio, fin)`.
+ *
+ * Orden de bloqueo (H-43): quien reserva o libera la IP y el celular toma primero la fila de la IP y después la del
+ * celular, en `ingresar` al reservar y al crear la sesión; nadie toma la del celular y luego la de la IP.
  */
 export async function reservarIntento(tx: Tx, clave: Buffer, limite: number, ahora: Date): Promise<boolean> {
-  await tx.execute(
-    sql`INSERT INTO intentos_ingreso (clave, fallos, ventana_desde) VALUES (${clave}, 0, ${marca(ahora)})
-          ON CONFLICT (clave) DO NOTHING`,
-  );
+  // Un solo `INSERT … ON CONFLICT DO UPDATE` crea la fila o toma el bloqueo de la que existe, y si otro ingreso correcto
+  // la borró mientras tanto, la vuelve a crear: nunca devuelve una fila que ya no existe (H-43).
   const [fila] = await filas<FilaConteo>(
     tx,
-    sql`SELECT fallos,
-               (extract(epoch FROM ventana_desde) * 1000)::bigint::text AS ventana_ms,
-               (extract(epoch FROM bloqueado_hasta) * 1000)::bigint::text AS bloqueo_ms
-          FROM intentos_ingreso WHERE clave = ${clave} FOR UPDATE`,
+    sql`INSERT INTO intentos_ingreso AS i (clave, fallos, ventana_desde) VALUES (${clave}, 0, ${marca(ahora)})
+          ON CONFLICT (clave) DO UPDATE SET fallos = i.fallos
+        RETURNING i.fallos,
+                  (extract(epoch FROM i.ventana_desde) * 1000)::bigint::text AS ventana_ms,
+                  (extract(epoch FROM i.bloqueado_hasta) * 1000)::bigint::text AS bloqueo_ms`,
   );
-  // La fila existe (se acaba de insertar o ya estaba); si no, se trata como bloqueo.
   if (!fila) return true;
   const ahoraMs = ahora.getTime();
   if (fila.bloqueo_ms !== null && ahoraMs < Number(fila.bloqueo_ms)) return true;

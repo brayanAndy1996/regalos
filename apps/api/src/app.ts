@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { crearLoggerNest } from '@regalos/config';
+import { limiteDeCuerpo } from './acceso/limite-cuerpo.js';
 import { verificarAccesoDeLasRutas } from './acceso/verificar-rutas.js';
 import { AppModule } from './app.module.js';
 import type { OpcionesApp } from './opciones.js';
@@ -19,6 +20,8 @@ export async function crearApp(opciones: OpcionesApp): Promise<NestExpressApplic
   const { proxyConfiable } = opciones.config;
   app.set('trust proxy', proxyConfiable.length > 0 ? [...proxyConfiable] : false);
   app.disable('x-powered-by');
+  // Antes de cualquier lector de cuerpo (Nest registra sus parsers al iniciar): tipo y tamaño de lo que entra (H-44).
+  app.use(limiteDeCuerpo);
   try {
     await app.init();
     await verificarAccesoDeLasRutas(app);
