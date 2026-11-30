@@ -21,6 +21,7 @@ export const ignorados = [
   '**/node_modules/**',
   '**/.turbo/**',
   '**/coverage/**',
+  '**/.stryker-tmp/**',
   '**/next-env.d.ts',
   // Ejemplos que violan reglas a propósito (CA-5): solo los lee la prueba.
   'packages/config/semgrep/ejemplos/**',
