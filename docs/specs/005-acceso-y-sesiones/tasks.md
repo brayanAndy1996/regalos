@@ -23,8 +23,10 @@
 | T9b | tester | Opus · high | T5b, T9 | — | — | — | hecha |
 | T10 | backend | Opus · high | T9b | — | — | — | hecha |
 | T10b | tester | Opus · high | T10 | — | — | — | hecha |
-| T11 | backend | Opus · high | T6, T10b | — | — | — | pendiente |
-| T12 | backend | Opus · high | T7, T8, T11 | — | — | T13 | pendiente |
+| T11 | backend | Opus · high | T6, T10b | — | — | — | hecha |
+| T11b | devops | Haiku · medium | T11 | — | — | T11c | pendiente |
+| T11c | tester | Opus · high | T11 | — | — | T11b | pendiente |
+| T12 | backend | Opus · high | T7, T8, T11b, T11c | — | — | T13 | pendiente |
 | T13 | devops | Sonnet · medium | T8 | — | — | T12 | pendiente |
 | T14 | devops | Sonnet · medium | T4, T12, T13 | — | — | — | pendiente |
 | T15 | adversario | Opus · high | T14 | — | sí | — | pendiente |
@@ -125,6 +127,18 @@ Contexto: `plan.md` (Contratos; Decisiones); `docs/adr/0020-rol-postgres-acceso.
 Hacer: `reloj.ts`; en `aplicacion/src/acceso`: reglas (contraseña, comunes, política de sesión, intentos), tokens, argon2 con hash ficticio, `validarSesion` en una sentencia y los casos de uso de cada ruta con `enAcceso` según el alcance; eventos de log de CA-19
 Hecho cuando: pruebas de T6 en verde; `pnpm lint` y `pnpm typecheck` en verde
 Escalamientos: si una prueba exige algo que contradice el plan, lo escala sin editarla
+
+### T11b · Lockfile con `drizzle-orm` en aplicación (devops)
+Contexto: `packages/aplicacion/package.json` (suma `drizzle-orm` 0.45.4, la misma versión que `packages/db`); `pnpm-lock.yaml`
+Hacer: regenerar `pnpm-lock.yaml` (solo ese cambio) para que `pnpm install --frozen-lockfile` pase
+Hecho cuando: `pnpm install --frozen-lockfile`, `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: —
+
+### T11c · Prueba de 429 sin argon2 con hash real (tester)
+Contexto: `packages/aplicacion/test/acceso/intentos.pg.test.ts` (L200, «el 429 no calcula argon2…»); `packages/aplicacion/test/acceso/ayuda.ts` (`hashBarato`, `hashReal`)
+Hacer: con el hash barato de siembra (m=1024, t=1) argon2 cuesta ~1 ms, menos que una transacción, y la prueba es inviable; sembrar a Ana con `hashReal` en esa prueba (el código ya hace salir el 429 antes de argon2) y comprobar que la mediana del 429 es mucho menor que la del fallo
+Hecho cuando: `test:pg` de aplicación 179 de 179 en verde sin flaky (3 corridas seguidas); `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si sigue inestable, propone otra forma de comprobar «no calcula argon2» (p. ej. espía del módulo) y lo reporta
 
 ### T12 · Guard, cookie y controladores (backend)
 Contexto: `plan.md` (Contratos; Decisiones: acceso declarado, `Origin`, cookie, intentos); `apps/api/src/**`; `packages/aplicacion/src/acceso/index.ts`; `packages/config/src/esquemas.ts` (`esquemaApi`)
