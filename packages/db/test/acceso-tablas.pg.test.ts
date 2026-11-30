@@ -88,6 +88,77 @@ describe.skipIf(!conBase)('tablas del acceso: restricciones (Postgres real)', ()
     });
   });
 
+  describe('quién escribe cada columna al insertar (ADR 0020: la base solo pone id, estado y hash)', () => {
+    it('defaults: `id` es uuidv7(), `estado` es `activo`, `hash_contrasena` no tiene; ninguna marca de tiempo de las 4 tablas tiene DEFAULT', async () => {
+      const f = await filasComoAdmin<{ tabla: string; columna: string; defecto: string | null }>(
+        `SELECT table_name AS tabla, column_name AS columna, column_default AS defecto
+           FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = ANY($1)
+            AND (column_name IN ('id', 'estado', 'hash_contrasena') OR data_type = 'timestamp with time zone')
+          ORDER BY table_name, ordinal_position`,
+        [['usuarios', 'sesiones', 'intentos_ingreso', 'enlaces_acceso']],
+      );
+      const defecto = (tabla: string, columna: string) => f.find((x) => x.tabla === tabla && x.columna === columna)?.defecto;
+      expect(defecto('usuarios', 'id')).toMatch(/uuidv7\(\)/);
+      expect(defecto('sesiones', 'id')).toMatch(/uuidv7\(\)/);
+      expect(defecto('enlaces_acceso', 'id')).toMatch(/uuidv7\(\)/);
+      expect(defecto('usuarios', 'estado')).toMatch(/'activo'/);
+      expect(defecto('usuarios', 'hash_contrasena')).toBeNull();
+      const marcas = f.filter((x) => x.columna !== 'id' && x.columna !== 'estado' && x.columna !== 'hash_contrasena');
+      expect(marcas.map((x) => `${x.tabla}.${x.columna}`).sort()).toEqual(
+        [
+          'usuarios.creado_en', 'usuarios.actualizado_en',
+          'sesiones.creada_en', 'sesiones.ultimo_uso_en', 'sesiones.vence_inactividad_en', 'sesiones.vence_en',
+          'intentos_ingreso.ventana_desde', 'intentos_ingreso.bloqueado_hasta',
+          'enlaces_acceso.creado_en', 'enlaces_acceso.vence_en',
+        ].sort(),
+      );
+      for (const m of marcas) expect(m.defecto, `${m.tabla}.${m.columna} no lleva DEFAULT`).toBeNull();
+    });
+
+    it('un alta sin `creado_en` (o sin `actualizado_en`) → 23502, no una hora de la base', async () => {
+      expect(
+        await sqlstateDe(
+          ejecutarComoAdmin(
+            `INSERT INTO public.usuarios (tienda_id, rol, nombre, celular, actualizado_en) VALUES (NULL, 'operador', 'Gus', $1, $2)`,
+            [CELULAR_LIBRE, AHORA],
+          ),
+        ),
+      ).toBe('23502');
+      expect(
+        await sqlstateDe(
+          ejecutarComoAdmin(
+            `INSERT INTO public.usuarios (tienda_id, rol, nombre, celular, creado_en) VALUES (NULL, 'operador', 'Gus', $1, $2)`,
+            [CELULAR_LIBRE, AHORA],
+          ),
+        ),
+      ).toBe('23502');
+    });
+
+    it('por enAcceso, un alta sin marcas → 23502 (el permiso de columna alcanza; falta el dato)', async () => {
+      expect(
+        await sqlstateDe(
+          enAcceso(global(), (tx) =>
+            tx.execute(sql`INSERT INTO public.usuarios (tienda_id, rol, nombre, celular) VALUES (NULL, 'operador', 'Gus', ${CELULAR_LIBRE})`),
+          ),
+        ),
+      ).toBe('23502');
+      expect(await contar('usuarios', `celular = '${CELULAR_LIBRE}'`)).toBe(0);
+    });
+
+    it('un alta con solo las columnas de la lista queda con id v7, estado `activo` y sin contraseña', async () => {
+      await ejecutarComoAdmin(
+        `INSERT INTO public.usuarios (tienda_id, rol, nombre, celular, creado_en, actualizado_en) VALUES (NULL, 'operador', 'Gus', $1, $2, $2)`,
+        [CELULAR_LIBRE, AHORA],
+      );
+      const [f] = await filasComoAdmin<{ v: string; estado: string; hash: string | null }>(
+        `SELECT substr(id::text, 15, 1) AS v, estado, hash_contrasena AS hash FROM public.usuarios WHERE celular = $1`,
+        [CELULAR_LIBRE],
+      );
+      expect(f).toEqual({ v: '7', estado: 'activo', hash: null });
+    });
+  });
+
   describe('cupo de RF-002 (índice único parcial por tienda y rol)', () => {
     it('un segundo dueño o un segundo vendedor en la misma tienda → 23505', async () => {
       expect(await insertarUsuario({ tienda: T1.id, rol: 'dueno' })).toBe('23505');
@@ -214,7 +285,8 @@ describe.skipIf(!conBase)('tablas del acceso: restricciones (Postgres real)', ()
     const alta = (tienda: string | null, rol: string, nombre: string, celular: string) =>
       enAcceso(global(), async (tx) => {
         await tx.execute(
-          sql`INSERT INTO public.usuarios (tienda_id, rol, nombre, celular) VALUES (${tienda}, ${rol}, ${nombre}, ${celular})`,
+          sql`INSERT INTO public.usuarios (tienda_id, rol, nombre, celular, creado_en, actualizado_en)
+              VALUES (${tienda}, ${rol}, ${nombre}, ${celular}, ${ahora}::timestamptz, ${ahora}::timestamptz)`,
         );
         await tx.execute(sql`SELECT pg_sleep(0.15)`);
       });
@@ -261,7 +333,10 @@ describe.skipIf(!conBase)('tablas del acceso: restricciones (Postgres real)', ()
       });
       await new Promise((resolver) => setTimeout(resolver, 50));
       const crear = enAcceso(dueno, (tx) =>
-        tx.execute(sql`INSERT INTO public.usuarios (tienda_id, rol, nombre, celular) VALUES (${T1.id}, 'vendedor', 'Gus Nuevo', ${CELULAR_LIBRE})`),
+        tx.execute(
+          sql`INSERT INTO public.usuarios (tienda_id, rol, nombre, celular, creado_en, actualizado_en)
+              VALUES (${T1.id}, 'vendedor', 'Gus Nuevo', ${CELULAR_LIBRE}, ${ahora}::timestamptz, ${ahora}::timestamptz)`,
+        ),
       );
       await Promise.all([eliminar, crear]);
       expect(await contar('usuarios', `tienda_id = '${T1.id}' AND rol = 'vendedor' AND estado <> 'eliminado'`)).toBe(1);

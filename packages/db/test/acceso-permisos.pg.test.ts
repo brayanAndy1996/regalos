@@ -50,7 +50,7 @@ const NADA: Permisos = { select: [], insert: [], update: [], delete: false };
 const APP_ACCESO: Record<Tabla, Permisos> = {
   usuarios: {
     select: COLUMNAS.usuarios,
-    insert: ['tienda_id', 'rol', 'nombre', 'celular'],
+    insert: ['tienda_id', 'rol', 'nombre', 'celular', 'creado_en', 'actualizado_en'],
     update: ['estado', 'hash_contrasena', 'actualizado_en'],
     delete: false,
   },
@@ -88,8 +88,8 @@ const VALOR_DE: Record<string, string> = {
   celular: `'${CELULAR_LIBRE}'`,
   hash_contrasena: "'hash-inventado'",
   estado: "'activo'",
-  creado_en: 'now()',
-  actualizado_en: 'now()',
+  creado_en: `'${AHORA.toISOString()}'::timestamptz`,
+  actualizado_en: `'${AHORA.toISOString()}'::timestamptz`,
   token_hash: "decode('aa', 'hex')",
   creada_en: 'now()',
   ultimo_uso_en: 'now()',
@@ -99,7 +99,7 @@ const VALOR_DE: Record<string, string> = {
 };
 
 const BASE_DE_INSERT: Record<Exclude<Tabla, 'tiendas' | 'intentos_ingreso'>, string[]> = {
-  usuarios: ['tienda_id', 'rol', 'nombre', 'celular'],
+  usuarios: ['tienda_id', 'rol', 'nombre', 'celular', 'creado_en', 'actualizado_en'],
   sesiones: ['usuario_id', 'token_hash', 'creada_en', 'ultimo_uso_en', 'vence_inactividad_en', 'vence_en'],
   enlaces_acceso: ['usuario_id', 'token_hash', 'tipo', 'creado_en', 'vence_en'],
 };
@@ -236,13 +236,14 @@ describe.skipIf(!conBase)('permisos de app_acceso en efecto (Postgres real)', ()
   usarBaseAcceso();
 
   describe('lo permitido funciona', () => {
-    it('usuarios: INSERT de (tienda_id, rol, nombre, celular) con id v7, estado `activo`, sin contraseña y con marcas de tiempo', async () => {
+    it('usuarios: INSERT de (tienda_id, rol, nombre, celular, creado_en, actualizado_en): id v7, estado `activo` y sin contraseña los pone la base; las marcas, la hora del Reloj', async () => {
       const [f] = await enAcceso(global(), (tx) =>
         filas<{ id: string; estado: string; hash: string | null; creado: boolean; actualizado: boolean }>(
           tx,
-          sql`INSERT INTO public.usuarios (tienda_id, rol, nombre, celular)
-              VALUES (${T2.id}, 'vendedor', 'Gus Inventado', ${CELULAR_LIBRE})
-              RETURNING id::text, estado, hash_contrasena AS hash, creado_en IS NOT NULL AS creado, actualizado_en IS NOT NULL AS actualizado`,
+          sql`INSERT INTO public.usuarios (tienda_id, rol, nombre, celular, creado_en, actualizado_en)
+              VALUES (${T2.id}, 'vendedor', 'Gus Inventado', ${CELULAR_LIBRE}, ${AHORA.toISOString()}::timestamptz, ${AHORA.toISOString()}::timestamptz)
+              RETURNING id::text, estado, hash_contrasena AS hash,
+                        creado_en = ${AHORA.toISOString()}::timestamptz AS creado, actualizado_en = ${AHORA.toISOString()}::timestamptz AS actualizado`,
         ),
       );
       expect(f?.estado).toBe('activo');
@@ -358,7 +359,7 @@ describe.skipIf(!conBase)('permisos de app_acceso en efecto (Postgres real)', ()
     });
 
     const INSERT_FUERA: [keyof typeof BASE_DE_INSERT, string][] = [
-      ...(['id', 'hash_contrasena', 'estado', 'creado_en', 'actualizado_en'] as const).map((c): [keyof typeof BASE_DE_INSERT, string] => ['usuarios', c]),
+      ...(['id', 'hash_contrasena', 'estado'] as const).map((c): [keyof typeof BASE_DE_INSERT, string] => ['usuarios', c]),
       ['sesiones', 'id'],
       ['enlaces_acceso', 'id'],
     ];
