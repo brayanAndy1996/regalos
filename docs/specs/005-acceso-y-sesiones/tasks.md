@@ -35,9 +35,9 @@
 | T14b | devops | Sonnet · medium | T14 | — | — | T14a | hecha |
 | T14c | tester | Opus · high | T14a | — | — | — | hecha |
 | T15 | adversario | Opus · high | T14b, T14c | — | sí | — | hecha |
-| T16a | arquitecto | Opus · high | T15 | — | — | T16b | pendiente |
-| T16b | backend | Opus · high | T15 | — | — | T16a | pendiente |
-| T16 | backend / devops | según el archivo | T16a, T16b | — | — | — | pendiente |
+| T16a | arquitecto | Opus · high | T15 | — | — | T16b | hecha |
+| T16b | backend | Opus · high | T15 | — | — | T16a | hecha |
+| T16 | backend / devops | según el archivo | T16a, T16b | — | — | — | hecha |
 | T17 | adversario | Opus · high | T16 | — | sí | — | pendiente |
 | T18 | backend / devops | según el archivo | T17 | — | — | — | pendiente |
 | T19 | tester | Opus · high | T16 (o T18) | — | — | — | pendiente |
