@@ -20,7 +20,8 @@
 | T8 | tester | Opus · high | T3 | sí | — | T4 a T7, T9 | pendiente |
 | T9 | tester | Opus · high | T3 | sí | — | T4 a T8 | pendiente |
 | T5b | tester | Opus · high | T5 | — | — | T9 | pendiente |
-| T10 | backend | Opus · high | T5b | — | — | — | pendiente |
+| T9b | tester | Opus · high | T5b, T9 | — | — | — | pendiente |
+| T10 | backend | Opus · high | T9b | — | — | — | pendiente |
 | T11 | backend | Opus · high | T6, T10 | — | — | — | pendiente |
 | T12 | backend | Opus · high | T7, T8, T11 | — | — | T13 | pendiente |
 | T13 | devops | Sonnet · medium | T8 | — | — | T12 | pendiente |
@@ -99,6 +100,12 @@ Contexto: `spec.md` (Escenarios ocultos y mutation testing; Criterios); `plan.md
 Hacer: de 3 a 6 escenarios en `docs/specs/005-acceso-y-sesiones/holdout/`, del más dañino al menos (sesión que sobrevive primero), por HTTP contra Postgres real; ninguna otra tarea los lista ni los lee
 Hecho cuando: cada escenario corre y falla hoy por falta de implementación
 Escalamientos: —
+
+### T9b · Lint verde y marcas en pruebas y ocultos (tester)
+Contexto: `docs/adr/0020-rol-postgres-acceso.md` (tabla «Quién escribe cada columna al insertar»); `packages/db/test/acceso-politicas.pg.test.ts` (L73, L180, L195); `docs/specs/005-acceso-y-sesiones/holdout/` (`comun.ts`, `preparar.mjs`, EO-1, EO-4)
+Hacer: (1) `acceso-politicas`: los INSERT en `usuarios` llevan `creado_en` y `actualizado_en` (hora fija), L73 y L180 seguro, y revisar L195; (2) los ocultos: la siembra por SQL de `comun.ts` incluye las marcas de las 4 tablas (sin `DEFAULT` en la base, 23502 si faltan); (3) `pnpm lint` queda en verde sin desactivar reglas: sin `toFixed` ni `process.env` en `holdout/` (usa lo que las reglas permiten: variables por argumento o el fixture, como hacen los ocultos de 004)
+Hecho cuando: `pnpm lint` y `pnpm typecheck` en verde; pruebas y ocultos siguen en rojo solo por la razón correcta (migración 0003 o `no implementado`)
+Escalamientos: si una regla de lint impide una comprobación legítima de los ocultos, lo reporta como hallazgo; no la desactiva
 
 ### T10 · Migración y `enAcceso` (backend)
 Contexto: `plan.md` (Contratos: Tablas); `docs/adr/0020-rol-postgres-acceso.md` (Decisión); `docs/adr/0019-roles-postgres-y-envoltorios.md` (Envoltorios, Guarda de SQL final); `packages/db/src/*.ts`; `packages/db/migraciones/`
