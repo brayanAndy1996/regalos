@@ -16,9 +16,6 @@ await boss.work(COLA_ECO, async (trabajos) => {
 });
 log.info('worker.listo');
 
-// El worker es un demonio: su vida no debe depender de los temporizadores internos de pg-boss.
-const latido = setInterval(() => undefined, 2 ** 31 - 1);
-
 let cerrando = false;
 async function cerrar(senal: string) {
   if (cerrando) return;
@@ -26,7 +23,6 @@ async function cerrar(senal: string) {
   log.info('worker.cerrando', { senal });
   await boss.stop({ graceful: true });
   log.info('worker.cerrado');
-  clearInterval(latido);
   process.exit(0);
 }
 process.on('SIGTERM', () => void cerrar('SIGTERM'));
