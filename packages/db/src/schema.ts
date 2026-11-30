@@ -14,3 +14,5 @@ export const tiendas = tablaGlobal(
   },
   (t) => [check('tiendas_estado_check', sql`${t.estado} IN ('activa', 'suspendida')`)],
 );
+
+export * from './acceso.js';

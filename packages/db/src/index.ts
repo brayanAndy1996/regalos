@@ -11,6 +11,14 @@ export {
   type ContextoTienda,
   type Marca,
 } from './contexto.js';
-export { enPlataforma, enPublico, enTienda } from './envoltorios.js';
+export {
+  contextoAccesoDeTienda,
+  crearContextoAccesoGlobal,
+  enAcceso,
+  enPlataforma,
+  enPublico,
+  enTienda,
+  type ContextoAcceso,
+} from './envoltorios.js';
 export { tablaDeTienda, tablaGlobal } from './tablas.js';
 export * as schema from './schema.js';

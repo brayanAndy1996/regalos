@@ -8,6 +8,7 @@ import {
   tiendaDe,
   type ContextoPlataforma,
   type ContextoTienda,
+  type Marca,
 } from './contexto.js';
 
 // Único archivo que usa `SET LOCAL ROLE` y `set_config` (ADR 0019).
@@ -445,4 +446,29 @@ export async function enPlataforma<T>(ctx: ContextoPlataforma, fn: (tx: Tx) => P
 
 export async function enPublico<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
   return envolver('app_publico', 'publico', '', fn);
+}
+
+/** Contexto del acceso (ADR 0020): global (ingreso, validación, administrador) o de una tienda (dueño sobre su vendedor). */
+export type ContextoAcceso = (
+  | { readonly alcance: 'global' }
+  | { readonly alcance: 'tienda'; readonly tiendaId: string }
+) &
+  Marca<'acceso'>;
+
+/** Contexto de alcance global. Solo en `packages/aplicacion/src/acceso` y `packages/db`. */
+export function crearContextoAccesoGlobal(): ContextoAcceso {
+  throw new Error('no implementado');
+}
+
+/** Contexto de alcance de tienda; la tienda sale de un `ContextoTienda` ya construido por el guard. */
+export function contextoAccesoDeTienda(ctx: ContextoTienda): ContextoAcceso {
+  void ctx;
+  throw new Error('no implementado');
+}
+
+/** Envoltorio del acceso: `SET LOCAL ROLE app_acceso` con los mismos pasos que los demás (ADR 0019 y 0020). */
+export async function enAcceso<T>(ctx: ContextoAcceso, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  void ctx;
+  void fn;
+  throw new Error('no implementado');
 }
