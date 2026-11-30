@@ -34,8 +34,10 @@
 | T14a | backend | Opus · high | T14 | — | — | T14b | hecha: la prueba es inestable, pasa a T14c |
 | T14b | devops | Sonnet · medium | T14 | — | — | T14a | hecha |
 | T14c | tester | Opus · high | T14a | — | — | — | hecha |
-| T15 | adversario | Opus · high | T14b, T14c | — | sí | — | pendiente |
-| T16 | backend / devops | según el archivo | T15 | — | — | — | pendiente |
+| T15 | adversario | Opus · high | T14b, T14c | — | sí | — | hecha |
+| T16a | arquitecto | Opus · high | T15 | — | — | T16b | pendiente |
+| T16b | backend | Opus · high | T15 | — | — | T16a | pendiente |
+| T16 | backend / devops | según el archivo | T16a, T16b | — | — | — | pendiente |
 | T17 | adversario | Opus · high | T16 | — | sí | — | pendiente |
 | T18 | backend / devops | según el archivo | T17 | — | — | — | pendiente |
 | T19 | tester | Opus · high | T16 (o T18) | — | — | — | pendiente |
@@ -198,6 +200,18 @@ Contexto: `spec.md`; `plan.md` (Contratos, Riesgos); `docs/specs/ATAQUES.md`; lu
 Hacer: unas 15 pruebas `*.adv.test.ts` en las carpetas de prueba de esos paquetes o en `tests/aislamiento`: sesión que sobrevive, escalada de rol o tienda, CO-09 por HTTP, enumeración por tiempo, tokens y enlaces forjados o simultáneos, cookie y `Origin` hostiles, entrada hostil, fuga en logs; cada falla con severidad y causa raíz
 Hecho cuando: hallazgos registrados (vía orquestador en `HALLAZGOS.md`); las que pasan quedan como regresión
 Escalamientos: —
+
+### T16a · Contrato: NUL en `nombre` e identificadores en minúsculas (arquitecto)
+Contexto: `packages/contracts/src/acceso.ts`; `apps/api/test/ronda1.adv.pg.test.ts` (ADV-15 y ADV-17); `HALLAZGOS.md` (H-39 y H-40)
+Hacer: `nombre` (y todo texto libre del contrato `acceso`) rechaza NUL y caracteres de control (400 de zod); los identificadores `Uuid` del contrato se normalizan a minúsculas al validar
+Hecho cuando: ADV-17 da 400 y `pnpm --filter @regalos/contracts test` en verde; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si normalizar cambia el tipo exportado de forma incompatible, lo reporta
+
+### T16b · Ingreso con revalidación del hash (backend)
+Contexto: `packages/aplicacion/src/acceso/{ingresar,usuarios}.ts`; `apps/api/test/ronda1.adv.pg.test.ts` (ADV-15 y ADV-16); `HALLAZGOS.md` (H-38 y H-39)
+Hacer: al insertar la sesión, `ingresar` revalida en la misma transacción que el hash de la contraseña sigue siendo el que verificó (si cambió, falla como credenciales inválidas, sin sesión); `cambiarEstado` compara ids normalizados (el actor no se suspende ni se elimina a sí mismo en ninguna grafía)
+Hecho cuando: ADV-15 y ADV-16 en verde (ADV-16 en 10 corridas seguidas); `test:pg` de aplicación y API en verde; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si la revalidación exige otra columna o permiso de `app_acceso`, lo reporta antes de tocar la migración
 
 ### T16 · Correcciones de la ronda 1 (backend / devops)
 Contexto: hallazgos de T15 en `docs/specs/HALLAZGOS.md`; los archivos que nombra cada hallazgo
