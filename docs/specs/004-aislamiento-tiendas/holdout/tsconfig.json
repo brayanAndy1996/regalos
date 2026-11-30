@@ -1,0 +1,15 @@
+{
+  "//": "Spec 004 · T8 · Solo para revisar los tipos de los ocultos: pnpm --filter @regalos/db exec tsc -p ../../docs/specs/004-aislamiento-tiendas/holdout",
+  "extends": "../../../../packages/config/tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "sourceMap": false,
+    "typeRoots": ["../../../../packages/db/node_modules/@types"],
+    "paths": {
+      "vitest": ["../../../../packages/db/node_modules/vitest"],
+      "drizzle-orm": ["../../../../packages/db/node_modules/drizzle-orm"]
+    }
+  },
+  "include": ["comun.ts", "*.oculto.test.ts"]
+}
