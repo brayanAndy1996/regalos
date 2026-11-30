@@ -41,11 +41,22 @@ enAcceso<T>(ctx: ContextoAcceso, fn: (tx: Tx) => Promise<T>): Promise<T>;
 
 | Tabla | `app_acceso` | Peor valor y por qué no daña |
 | --- | --- | --- |
-| `usuarios` | `SELECT` todas; `INSERT (tienda_id, rol, nombre, celular)`; `UPDATE (estado, hash_contrasena, actualizado_en)` | `rol` y `tienda_id` no se actualizan: nadie se mueve de tienda ni sube de rol. `estado = 'eliminado'` de otro: en alcance de tienda la política lo limita a su vendedor. `hash_contrasena` arbitrario: solo lo escribe `restablecer` y `cambiarContrasena` con argon2 |
+| `usuarios` | `SELECT` todas; `INSERT (tienda_id, rol, nombre, celular, creado_en, actualizado_en)`; `UPDATE (estado, hash_contrasena, actualizado_en)` | `rol` y `tienda_id` no se actualizan: nadie se mueve de tienda ni sube de rol. `estado = 'eliminado'` de otro: en alcance de tienda la política lo limita a su vendedor. `hash_contrasena` arbitrario: solo lo escribe `restablecer` y `cambiarContrasena` con argon2. `creado_en` falso (pasado o futuro): es informativo, ninguna vigencia ni cupo lo lee, y no se actualiza |
 | `sesiones` | `SELECT`, `INSERT (usuario_id, token_hash, creada_en, ultimo_uso_en, vence_inactividad_en, vence_en)`, `UPDATE (ultimo_uso_en, vence_inactividad_en)`, `DELETE` | `vence_en = 'infinity'`: no está en el `UPDATE`; `vence_inactividad_en` nunca pasa de `vence_en` (`CHECK`) |
 | `intentos_ingreso` | `SELECT`, `INSERT`, `UPDATE (fallos, ventana_desde, bloqueado_hasta)`, `DELETE`; solo alcance global | `bloqueado_hasta = 'infinity'`: bloquea a una cuenta, que ya puede bloquear cualquiera 15 min (riesgo aceptado en la spec) |
 | `enlaces_acceso` | `SELECT`, `INSERT (usuario_id, token_hash, tipo, creado_en, vence_en)`, `DELETE`; sin `UPDATE` | Usar el enlace es `DELETE … WHERE token_hash = $1 AND $ahora < vence_en RETURNING usuario_id`: de dos usos simultáneos solo uno recibe la fila, y no hay columna que «reabrir» |
 | `tiendas` (de 004) | `SELECT (id, estado)`; solo alcance global | Solo lectura |
+
+**Quién escribe cada columna al insertar** (decisión del 2026-11-30, antes de T10; vale para las cuatro tablas)
+
+| Columna | Quién | Por qué |
+| --- | --- | --- |
+| `id` (`usuarios`, `sesiones`, `enlaces_acceso`) | La base: `DEFAULT uuidv7()`; fuera del `INSERT` | Es un identificador, no una fecha: nadie lee el instante que lleva dentro, y así ningún caso de uso elige ids |
+| `usuarios.estado` | La base: `DEFAULT 'activo'`; fuera del `INSERT` | Toda alta nace activa; no depende del tiempo y una columna menos en la lista |
+| `usuarios.hash_contrasena` | Nadie al insertar (`NULL`); fuera del `INSERT` | Solo `restablecer` y `cambiarContrasena` lo fijan (CA-13) |
+| Toda marca de tiempo (`creado_en`, `actualizado_en`, `creada_en`, `ultimo_uso_en`, `vence_*`, `ventana_desde`, `bloqueado_hasta`) | La aplicación, con la hora del `Reloj` como parámetro; **sin `DEFAULT`** en la base | Regla de la spec (nunca `now()`): las pruebas corren con `relojSimulado` y una marca de la base saldría de otro reloj. Sin default, olvidarla da `23502` en vez de una hora equivocada en silencio |
+
+Así, en Drizzle `estado` lleva `.default('activo')` y las marcas siguen `notNull()` sin default; la migración `0003_acceso.sql` igual. `tiendas.creada_en DEFAULT now()` (004) no cambia: es otra spec y `app_acceso` no la escribe.
 
 `app_tienda` y `app_plataforma`: `SELECT (id, tienda_id, rol, nombre, estado)` en `usuarios` con sus políticas de siempre (`tienda_id = app.tienda_id` y `app.ambito = 'plataforma'`); nada en `sesiones`, `intentos_ingreso` ni `enlaces_acceso`. `app_publico`: nada.
 
@@ -61,6 +72,7 @@ enAcceso<T>(ctx: ContextoAcceso, fn: (tx: Tx) => Promise<T>): Promise<T>;
 
 - El camino sin autenticar solo alcanza las tablas del acceso y el estado de las tiendas; ni pedidos ni clientes.
 - El dueño no puede tocar fuera de su tienda ni a otro dueño aunque el caso de uso se equivoque: lo frena la RLS (CO-09 a nivel de base para `usuarios`).
+- Toda alta y todo cambio de `usuarios` pasan `creado_en`/`actualizado_en` con la hora del `Reloj`; las pruebas de T5 que insertan sin ellas se ajustan (lista en `plan.md` de 005, «Columnas al insertar»).
 - `tests/aislamiento` (roles y catálogo) suma `app_acceso`, sus membresías y sus permisos por columna; cada columna fuera de la lista se prueba con `42501`.
 - El job de mutantes de `packages/db` suma `enAcceso` y los constructores nuevos.
 - 027 replica la membresía en producción; si un día se separa el pool por rol (opción F), `app_acceso` es el primer candidato.
