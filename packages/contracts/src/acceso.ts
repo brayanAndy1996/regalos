@@ -78,9 +78,35 @@ export const Contrasena = z
     return nfc;
   });
 
+// ── Identificadores y texto libre (ADR 0021) ───────────────────────────
+
+/**
+ * Identificador UUID del contrato. Se acepta en cualquier grafía y se normaliza a
+ * minúsculas al validar: dos grafías del mismo id llegan iguales al caso de uso (H-39).
+ * El tipo sigue siendo `string` y el esquema OpenAPI no cambia.
+ */
+export const Uuid = z.uuid().toLowerCase();
+
+/** Caracteres de control (C0, DEL y C1): Postgres rechaza el NUL (22021) y ninguno es texto legible. */
+const CONTROL = /\p{Cc}/u;
+
+/**
+ * Texto libre del contrato: sin espacios al borde, entre 1 y `largoMaximo` caracteres y
+ * sin caracteres de control (NUL incluido) → 400 de validación, no 500 de la base (H-40).
+ * El mensaje no repite la entrada. No aplica a la contraseña (PA-1: cualquier carácter).
+ */
+export function textoLibre(largoMaximo: number) {
+  return z
+    .string()
+    .trim()
+    .min(1)
+    .max(largoMaximo)
+    .refine((texto) => !CONTROL.test(texto), { message: 'El texto tiene caracteres no permitidos.' });
+}
+
 // ── Usuarios ───────────────────────────────────────────────────────────
 
-const Id = z.uuid();
+const Id = Uuid;
 
 export const UsuarioSesion = z.object({
   id: Id,
@@ -175,7 +201,7 @@ const usuarios = {
     .input(
       z
         .object({
-          nombre: z.string().trim().min(1).max(80),
+          nombre: textoLibre(80),
           celular: Celular,
           rol: Rol,
           // Lo manda solo el administrador para un rol de tienda; el dueño usa la de su sesión.
