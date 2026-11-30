@@ -45,15 +45,38 @@ El ADR 0008 fija la base compartida con RLS forzada, tres roles y tres envoltori
 3. Corre `fn(tx)`. Antes del `COMMIT` comprueba que `current_user` y `app.tienda_id` siguen iguales; si no, revierte y lanza `ContextoAlterado`.
 4. Al terminar (éxito o error) el cliente protegido queda cerrado: toda consulta posterior con ese `tx` lanza `TransaccionTerminada` sin tocar la conexión, que ya volvió al pool.
 5. El error original se relanza tal cual (conserva `code` y `cause`); los mensajes propios no llevan ids ni nombres.
+6. Al confirmar, `DISCARD ALL` y una lectura de la sesión: si quedan rol, tienda o ámbito, o la función usó sentencias preparadas con nombre, la conexión se destruye en vez de volver al pool (hallazgo H-25).
+
+**Guarda de SQL final** (enmienda del paso 9, spec 004, hallazgos H-31 y H-32). Mientras corre la función, `ClienteProtegido.query` mira el texto que llega a Postgres, no el código fuente: lo divide en fichas sin comentarios (anidados) ni espacios, con identificadores entre comillas y `U&"…"` decodificados, cadenas `'…'` y `E'…'` como una ficha y el cuerpo de `$etiqueta$…$etiqueta$` analizado como sentencias. Rechaza, antes de que llegue a Postgres y con `ContextoAlterado` de mensaje fijo (sin el SQL ni sus valores):
+
+- `set_config` con cualquier grafía (mayúsculas, comillas, `U&"…"`, con esquema) y todo `U&"…" UESCAPE`;
+- `SET [SESSION|LOCAL] ROLE`, `SET SESSION AUTHORIZATION`, `SET` de un parámetro propio (`app.*`), de `row_security`, de `standard_conforming_strings` y (T19b) de `client_encoding` y `NAMES`;
+- `RESET`, `DISCARD`, `DO`, `EXECUTE`, y `BEGIN`/`COMMIT`/`ROLLBACK`/`PREPARE TRANSACTION` (los puntos de guardado se permiten);
+- todo lo que no sea texto o un objeto de consulta simple (cursores, flujos), y lo manda por el protocolo extendido, que admite una sola sentencia.
+
+El envoltorio fija la sesión por una vía interna (el cliente del pool, no el protegido), que no pasa por la guarda. La comprobación antes del `COMMIT` (paso 3) se conserva como segunda línea: es lo único que atrapa una función de la base que cambie la sesión por dentro, porque la guarda solo ve su nombre. La guarda supone `standard_conforming_strings = on` en la base y en los roles; producción (027) lo fija y lo comprueba.
 
 **pg-boss**: `migrar.ts`, después de las migraciones de Drizzle, arranca pg-boss como `regalos_cola` para instalar o actualizar su esquema y aplica `packages/db/migraciones/cola/*.sql` (permisos mínimos para que `app_tienda` y `app_plataforma` inserten trabajos; nada de `UPDATE` ni `DELETE`). El worker conecta pg-boss con `regalos_cola` y corre sus manejadores dentro de `enPlataforma` con un contexto de sistema.
+
+**Permisos de la cola** (enmienda del paso 9, spec 004, hallazgos H-24, H-30 y H-33; pg-boss 12.40, `plans.insertJobs`). Los aplica `migrar.ts` como `regalos_cola` en cada corrida, de forma idempotente, porque pg-boss puede recrear sus tablas al actualizarse.
+
+| Objeto | `app_tienda` | `app_plataforma` | Motivo |
+| --- | --- | --- | --- |
+| Esquema `pgboss` | `USAGE` | `USAGE` | `boss.send` dentro del envoltorio |
+| `pgboss.job_common` | `INSERT` solo de las columnas que escribe `send` (sin `state`, `retry_count`, `started_on`, `completed_on`, `heartbeat_on`, `output`, `source_*`, `upsert_by_key`); `SELECT (id)` | ídem | Todo trabajo de la aplicación nace `created`; el `RETURNING id` |
+| RLS de `job_common` (`ENABLE` + `FORCE`) | `INSERT` y `SELECT` con `data ->> 'tiendaId' = app.tienda_id` (forma canónica, sin `missing_ok`) | `INSERT` y `SELECT` con `app.ambito = 'plataforma'` | Una tienda no encola con `data` de otra |
+| Trigger `job_common_tienda` (`SECURITY INVOKER`) | `policy` sale de `pgboss.queue`; `singleton_key` y `group_id` con prefijo `<tienda>` | no aplica | La unicidad y los grupos son por tienda (B-1, B-2) |
+| `pgboss.queue` | `SELECT` de las columnas de configuración | ídem | El `LEFT JOIN` de `send` |
+| `pgboss.job` (padre) y tablas de colas con `partition: true` | nada | nada | El padre no aplica la RLS de la partición; nadie de la aplicación la toca |
+
+`regalos_cola` pasa por la RLS de `job_common` (es dueño y la tabla tiene `FORCE`) con una política `TO regalos_cola` que exige `session_user = 'regalos_cola'`: nadie la alcanza por `SET ROLE`. Nada de `UPDATE` ni `DELETE` para `app_*`. Todo permiso nuevo sobre la cola lista sus columnas una por una y dice por qué no afecta a otra tienda.
 
 **Pruebas**: las que tocan la base corren con `test:pg` (no con `test`), contra Postgres real con los usuarios de `infra/`; en CI 2 un servicio `postgres:18` del job, con el mismo script de usuarios y las migraciones reales.
 
 ## Consecuencias
 
 - La conexión fuera de un envoltorio no lee nada (`42501`); un `tx` que se escapa del envoltorio no sirve para nada.
-- Riesgo que queda: SQL dentro de un envoltorio puede hacer `SET ROLE` a otro `app_*` y volver antes del `COMMIT`. Lo frenan semgrep (código y migraciones), la prohibición de SQL armado con texto y la ronda adversarial; la comprobación antes del `COMMIT` solo atrapa al que no vuelve.
+- SQL dentro de un envoltorio ya no puede hacer `SET ROLE` a otro `app_*` ni cambiar `app.tienda_id`, ni siquiera armado en piezas, en una variable o dentro de `DO … EXECUTE`: la guarda ve el SQL final. El semgrep de código queda como aviso temprano. Riesgo que queda: una función de la base que cambie la sesión por dentro (la frena la comprobación antes del `COMMIT` si no restaura; si restaura, solo la revisión de la migración) y los supuestos de lectura del SQL (`standard_conforming_strings`, codificación del cliente). Detalle en «Riesgos conocidos» de la spec 004.
 - Toda vista nueva de `publico` (015) usa `regalos_vistas` como dueña y una política `TO regalos_vistas`.
 - Los volúmenes de desarrollo creados antes de 004 no tienen los usuarios: se recrean una vez con `pnpm dev:docker:limpiar`.
 - Producción (027) replica el script de usuarios con contraseñas propias.

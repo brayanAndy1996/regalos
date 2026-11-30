@@ -30,7 +30,10 @@
 | T17c | devops | Haiku · medium | T17 | — | — | T17b | hecha |
 | T17d | tester | Opus · high | T17b | — | — | — | hecha |
 | T18 | tester | Opus · high | T17d | — | — | — | hecha |
-| T19 | arquitecto | Opus · high | T18 | — | — | — | pendiente |
+| T19 | arquitecto | Opus · high | T18 | — | — | — | devuelta: se cierra tras T19a a T19c |
+| T19a | tester | Opus · high | T19 | sí | — | T19c | pendiente |
+| T19b | backend | Sonnet · medium | T19a | — | — | T19c | pendiente |
+| T19c | devops | Haiku · medium | T19 | — | — | T19a, T19b | pendiente |
 | T20 | devops | Sonnet · medium | T19 | — | — | — | pendiente |
 | T21 | arquitecto | Opus · high | T19 | — | — | T20 | condicional |
 
@@ -168,6 +171,24 @@ Hacer: revisar el cambio completo contra el ADR (roles, políticas, envoltorios,
 Hecho cuando: aprobada, o con tareas nuevas en este archivo para lo que falte
 Escalamientos: —
 
+### T19a · `comprobarSesion` alcanzada y supuestos de lectura del SQL (tester)
+Contexto: `spec.md` (Riesgos conocidos); `docs/adr/0019-roles-postgres-y-envoltorios.md` (Guarda de SQL final); `packages/db/src/envoltorios.ts`; `packages/db/test/arnes/`; `packages/db/test/guarda-sesion.pg.test.ts`
+Hacer: (1) en el fixture (como admin, creada y borrada en la prueba, con `EXECUTE` a `app_*`) funciones SQL que llamen `set_config(…, true)` sobre `app.tienda_id`, `app.ambito` y `role` sin restaurarlos; cada una dentro de `enTienda`/`enPlataforma`/`enPublico` → `ContextoAlterado` con mensaje fijo, nada confirmado, conexión destruida (mata los mutantes de `comprobarSesion`); (2) la guarda rechaza `SET [LOCAL|SESSION] client_encoding …` y `SET NAMES …`; (3) como `regalos_app`, `standard_conforming_strings` es `on`
+Hecho cuando: (1) y (3) en verde; (2) en rojo porque la guarda aún las deja pasar; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si (1) no llega a `comprobarSesion` por otra causa, lo reporta sin tocar `src/`
+
+### T19b · Vedar `client_encoding` y `NAMES` en la guarda (backend)
+Contexto: `docs/adr/0019-roles-postgres-y-envoltorios.md` (Guarda de SQL final); `packages/db/src/envoltorios.ts` (`PARAMETROS_VEDADOS`, `setVedado`); pruebas de T19a
+Hacer: agregar `client_encoding` y `names` a los parámetros vedados (cambian cómo Postgres lee el texto que la guarda ya fichó, igual que `standard_conforming_strings`)
+Hecho cuando: T19a y el resto de `test:pg` de db y de tests-aislamiento en verde; `pnpm --filter @regalos/db mutantes` corre completo y ≥ 80 %; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si una prueba o código legítimo usa esas sentencias, lo reporta
+
+### T19c · Tiempo del job `mutantes` (devops)
+Contexto: `.github/workflows/ci-completo.yml` (job `mutantes`); `scripts/ci-mutantes.sh`; `docs/specs/004-aislamiento-tiendas/plan.md` (Mutation testing)
+Hacer: el job tiene `timeout-minutes: 30`, pero los mutantes de db tardaron 58 min en local (777, `concurrency: 1`) y en 004 corren también los de config y las dos coberturas: subir el límite con margen (p. ej. 150) o partir el job por paquete con su propio límite, sin bajar umbrales ni saltar paquetes
+Hecho cuando: `actionlint` (o revisión) sin errores; el límite cubre el doble de lo medido; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si el tiempo en CI pasa de 6 h, lo reporta (límite de GitHub)
+
 ### T20 · Cierre (devops, paso 10)
 Contexto: `docs/specs/_plantilla/cierre.md`; `docs/specs/METRICAS.md`; `docs/specs/ESTADO.md`
 Hacer: PR a `main` en español, CI completo en verde (con los jobs `aislamiento-e2e` y `mutantes` corriendo de verdad), `cierre.md` con métricas (incluye `pnpm dev:docker:limpiar` una vez por volúmenes viejos); fusión según la regla del paso 10
@@ -176,6 +197,6 @@ Escalamientos: —
 
 ### T21 · Ajustar la fábrica (arquitecto, paso 11, si hubo hallazgos medios o altos)
 Contexto: `docs/specs/HALLAZGOS.md` (hallazgos de 004, incluido el job `mutantes` que nunca corrió); `docs/specs/ATAQUES.md`
-Hacer: un cambio en la fábrica por hallazgo medio o alto (plantilla, agente, regla o spec D); ataques nuevos a `ATAQUES.md`
+Hacer: un cambio en la fábrica por hallazgo medio o alto (plantilla, agente, regla o spec D); ataques nuevos a `ATAQUES.md`; spec D al backlog para un semgrep que prohíba `set_config`, `SET ROLE` y `SET SESSION AUTHORIZATION` en migraciones (spec, Riesgos conocidos (a))
 Hecho cuando: cada hallazgo medio o alto con su cambio o su spec D en el backlog
 Escalamientos: —
