@@ -9,12 +9,15 @@ rules:
       los revisa `permisos-regalos-app-solo-membresia`.
     paths:
       include: ['**/migraciones/**/*.sql']
+    # Postgres acepta comentarios (`/**/`, `-- …` y salto, anidados) donde va un espacio (spec 004, B-5). Separador:
+    # `(?:\s|/\*[\s\S]*?\*/|--[^\n]*(?:\n|$))`. `DEFINER` solo existe en SQL para `SECURITY DEFINER` (también
+    # `EXTERNAL SECURITY DEFINER`): se marca la palabra sola, con cualquier cosa delante.
     pattern-either:
-      - pattern-regex: '(?i)\bDISABLE\s+ROW\s+LEVEL\s+SECURITY\b'
-      - pattern-regex: '(?i)\bNO\s+FORCE\s+ROW\s+LEVEL\s+SECURITY\b'
+      - pattern-regex: '(?i)\bDISABLE(?:\s|/\*[\s\S]*?\*/|--[^\n]*(?:\n|$))+ROW(?:\s|/\*[\s\S]*?\*/|--[^\n]*(?:\n|$))+LEVEL(?:\s|/\*[\s\S]*?\*/|--[^\n]*(?:\n|$))+SECURITY\b'
+      - pattern-regex: '(?i)\bNO(?:\s|/\*[\s\S]*?\*/|--[^\n]*(?:\n|$))+FORCE(?:\s|/\*[\s\S]*?\*/|--[^\n]*(?:\n|$))+ROW(?:\s|/\*[\s\S]*?\*/|--[^\n]*(?:\n|$))+LEVEL(?:\s|/\*[\s\S]*?\*/|--[^\n]*(?:\n|$))+SECURITY\b'
       - pattern-regex: '(?i)(?<![A-Za-z_])BYPASSRLS\b'
-      - pattern-regex: '(?i)\bDROP\s+POLICY\b'
-      - pattern-regex: '(?i)\bSECURITY\s+DEFINER\b'
+      - pattern-regex: '(?i)\bDROP(?:\s|/\*[\s\S]*?\*/|--[^\n]*(?:\n|$))+POLICY\b'
+      - pattern-regex: '(?i)(?<![\w$])DEFINER\b'
     metadata: { adr: '0008, 0016', ca: 'CA-5' }
 
   - id: rls-forzar-al-habilitar
