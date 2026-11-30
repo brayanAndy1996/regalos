@@ -3,7 +3,7 @@ import base from './packages/config/eslint-base.mjs';
 
 export default [
   ...base,
-  // Deuda transitoria de la spec 001 (eco, arranque del worker y migraciones): leen process.env,
+  // Deuda transitoria de la spec 001 (eco y conexión a la base): leen process.env,
   // usan console y la conexión cruda porque aún no existen config validada, logger ni envoltorios (ADR 0008/0016).
   // Cada archivo sale de esta lista cuando lo migre su spec (acceso/config/logger). No agregar archivos nuevos aquí.
   {

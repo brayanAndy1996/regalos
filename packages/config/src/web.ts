@@ -2,10 +2,15 @@ import { z } from 'zod';
 import { cargarConfig, ErrorConfig } from './cargar.js';
 import { aplicarDefectos, type Entorno, esquemaEntorno } from './entorno.js';
 
-// Este módulo llega al bundle de Next: nunca debe evaluarse en el navegador (P6).
-if ('window' in globalThis) {
-  throw new Error('@regalos/config/web es solo de servidor');
+// Este módulo llega al bundle de Next: nunca debe evaluarse ni usarse en el navegador (P6).
+// La guarda va al evaluar el módulo y como primera instrucción de cada función exportada (H-19).
+function asegurarServidor(): void {
+  if ('window' in globalThis) {
+    throw new Error('@regalos/config/web es solo de servidor');
+  }
 }
+
+asegurarServidor();
 
 export { ErrorConfig };
 
@@ -32,6 +37,7 @@ export const esquemaWeb: z.ZodType<ConfigWeb, unknown> = z
 export function cargarConfigWeb(
   fuente: Record<string, string | undefined> = process.env,
 ): Readonly<ConfigWeb> {
+  asegurarServidor();
   return cargarConfig(esquemaWeb, fuente);
 }
 
@@ -43,6 +49,7 @@ export function validarConfigWebAlArrancar(
   servicio: 'panel' | 'marketplace',
   proceso: ProcesoWeb = process,
 ): void {
+  asegurarServidor();
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
   try {
     cargarConfigWeb();
