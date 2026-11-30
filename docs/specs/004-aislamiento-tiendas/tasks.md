@@ -21,10 +21,10 @@
 | T10 | backend | Opus · high | T5, T6 | — | — | T9 | hecha |
 | T11 | backend | Sonnet · medium | T10 | — | — | — | hecha |
 | T12 | devops | Sonnet · medium | T9, T11 | — | — | — | hecha |
-| T13 | adversario | Opus · high | T12 | — | sí | — | pendiente |
-| T14 | backend / devops | según el archivo | T13 | — | — | — | pendiente |
-| T15 | adversario | Opus · high | T14 | — | sí | — | condicional |
-| T16 | backend / devops | según el archivo | T15 | — | — | — | condicional |
+| T13 | adversario | Opus · high | T12 | — | sí | — | hecha |
+| T14 | backend / devops | según el archivo | T13 | — | — | — | hecha |
+| T15 | adversario | Opus · high | T14 | — | sí | — | hecha |
+| T16 | backend / devops | según el archivo | T15 | — | — | — | hecha |
 | T17 | tester | Opus · high | T14 (o T16) | — | — | — | pendiente |
 | T18 | tester | Opus · high | T17 | — | — | — | pendiente |
 | T19 | arquitecto | Opus · high | T18 | — | — | — | pendiente |
