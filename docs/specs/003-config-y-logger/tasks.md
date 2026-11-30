@@ -19,14 +19,14 @@
 | T10 | devops | Sonnet · medium | T8, T9 | — | — | — | hecha |
 | T11 | adversario | Opus · high | T10 | — | sí | — | hecha |
 | T12 | devops / backend / frontend | según el archivo | T11 | — | — | — | hecha |
-| T13 | tester | Opus · high | T12 | — | — | — | pendiente |
-| T14 | tester | Opus · high | T13 | — | — | — | pendiente |
+| T13 | tester | Opus · high | T12 | — | — | — | hecha |
+| T14 | tester | Opus · high | T13 | — | — | — | hecha |
 | T15 | arquitecto | Opus · high | T14 | — | — | — | hecha (con cambios: T17 a T20) |
-| T16 | devops | Sonnet · medium | T20 | — | — | — | pendiente |
-| T17 | tester | Opus · high | T15 | sí | — | — | pendiente |
-| T18 | devops | Sonnet · medium | T17 | — | — | T19 | pendiente |
-| T19 | backend | Sonnet · medium | T17 | — | — | T18 | pendiente |
-| T20 | tester | Opus · high | T18, T19 | — | — | — | pendiente |
+| T16 | devops | Sonnet · medium | T20 | — | — | — | hecha |
+| T17 | tester | Opus · high | T15 | sí | — | — | hecha |
+| T18 | devops | Sonnet · medium | T17 | — | — | T19 | hecha |
+| T19 | backend | Sonnet · medium | T17 | — | — | T18 | hecha |
+| T20 | tester | Opus · high | T18, T19 | — | — | — | hecha |
 
 T6 y T7 no van en paralelo: ambos son devops y comparten `packages/config/src/index.ts`.
 
