@@ -34,7 +34,7 @@
 | T19a | tester | Opus · high | T19 | sí | — | T19c | hecha |
 | T19b | backend | Sonnet · medium | T19a | — | — | T19c | hecha |
 | T19c | devops | Haiku · medium | T19 | — | — | T19a, T19b | hecha |
-| T20a | devops | Sonnet · medium | T19 | — | — | — | pendiente |
+| T20a | devops | Sonnet · medium | T19 | — | — | — | hecha |
 | T20 | devops | Sonnet · medium | T19 | — | — | — | pendiente |
 | T21 | arquitecto | Opus · high | T19 | — | — | T20 | condicional |
 
