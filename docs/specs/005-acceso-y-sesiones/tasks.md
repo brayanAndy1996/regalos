@@ -19,7 +19,8 @@
 | T7 | tester | Opus · high | T3 | sí | — | T4 a T6, T8, T9 | pendiente |
 | T8 | tester | Opus · high | T3 | sí | — | T4 a T7, T9 | pendiente |
 | T9 | tester | Opus · high | T3 | sí | — | T4 a T8 | pendiente |
-| T10 | backend | Opus · high | T5 | — | — | — | pendiente |
+| T5b | tester | Opus · high | T5 | — | — | T9 | pendiente |
+| T10 | backend | Opus · high | T5b | — | — | — | pendiente |
 | T11 | backend | Opus · high | T6, T10 | — | — | — | pendiente |
 | T12 | backend | Opus · high | T7, T8, T11 | — | — | T13 | pendiente |
 | T13 | devops | Sonnet · medium | T8 | — | — | T12 | pendiente |
@@ -68,6 +69,12 @@ Contexto: `spec.md` (CA-4, CA-14 cupo, CA-18; datos inventados); `plan.md` (Cont
 Hacer: `packages/db/test/acceso*.pg.test.ts`: `enAcceso` global y de tienda (éxito, error, `tx` que escapa, conexión contaminada, `ContextoAlterado` por ámbito), cada permiso de ADR 0020 y una prueba `42501` por columna fuera de la lista, políticas de tienda (solo su vendedor), `CHECK` 23514, cupo e índice de celular con altas simultáneas; en `tests/aislamiento`, `app_acceso` en roles y las cuatro tablas en el catálogo
 Hecho cuando: fallan por `no implementado` o por faltar la migración, no por el arnés; `pnpm lint` y `pnpm typecheck` en verde
 Escalamientos: —
+
+### T5b · Pruebas de base al día con la decisión de las marcas (tester)
+Contexto: `docs/adr/0020-rol-postgres-acceso.md` (tabla «Quién escribe cada columna al insertar»); `packages/db/test/acceso-permisos.pg.test.ts`; `packages/db/test/acceso-tablas.pg.test.ts`
+Hacer: el INSERT de `app_acceso` en `usuarios` es `(tienda_id, rol, nombre, celular, creado_en, actualizado_en)`: las marcas las pone la aplicación con la hora del Reloj y ninguna marca de las 4 tablas tiene `DEFAULT` (si falta, 23502); la base pone `id` (`uuidv7()`), `estado` (`DEFAULT 'activo'`) y `hash_contrasena` (NULL). Ajustar `acceso-permisos` (L53, L91-92, L102, L239-253, L361) y `acceso-tablas` (L217, L264; probar `column_default` de `usuarios` y que un alta sin `creado_en` da 23502)
+Hecho cuando: siguen en rojo por la razón correcta (migración 0003 o `no implementado`); `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si otra prueba contradice la decisión, la lista con archivo y línea
 
 ### T6 · Pruebas de los casos de uso en rojo (tester)
 Contexto: `spec.md` (CA-2, CA-3, CA-6, CA-7, CA-10 a CA-15, CA-19); `plan.md` (Contratos; Decisiones); `packages/aplicacion/src/acceso/**` (firmas); `packages/dominio/src/tiempo/reloj.ts`; `packages/db/test/arnes/`
