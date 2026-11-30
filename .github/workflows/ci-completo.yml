@@ -159,12 +159,20 @@ jobs:
         run: pnpm test:pg
 
   mutantes:
-    name: Cobertura y mutation testing (specs A)
+    name: Mutantes · ${{ matrix.etiqueta }}
     needs: cambios
     if: needs.cambios.outputs.codigo == 'true'
     runs-on: ubuntu-latest
-    # 58 min medidos solo para packages/db (local, concurrency 1); el límite cubre el doble con config y las coberturas.
-    timeout-minutes: 150
+    # Un job por paquete, cada uno con su Postgres. timeout = tiempo medido × 1,5 (T19, CI 2 en 4 vCPU compartidas):
+    # aplicación 25,8 min → 40; API 21,6 min → 35; db 155,2 min → 240 (bajo el límite de 6 h de GitHub).
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { etiqueta: aplicación, paquete: packages/aplicacion, timeout: 40 }
+          - { etiqueta: API, paquete: apps/api, timeout: 35 }
+          - { etiqueta: db, paquete: packages/db, timeout: 240 }
+    timeout-minutes: ${{ matrix.timeout }}
     env:
       # Igual que aislamiento-e2e: la API de 005 lee PANEL_URL al arrancar sus pruebas de Postgres.
       PANEL_URL: http://localhost:3001
@@ -210,9 +218,9 @@ jobs:
         run: pnpm --filter @regalos/db... --filter @regalos/config... --filter @regalos/aplicacion... --filter @regalos/api... build
       - name: Usuarios y migraciones de Postgres
         uses: ./.github/actions/preparar-postgres
-      # Cobertura (líneas y ramas >= 90 por archivo) y Stryker (break 80) en cada paquete con stryker.config.mjs.
-      # Falla si no hay ninguna configuración, si un paquete queda bajo el umbral o si Stryker no calcula puntaje.
-      - name: Cobertura y mutantes
+      # Cobertura (líneas y ramas >= 90 por archivo) y Stryker (break 80) del paquete de la matriz.
+      # Falla si no hay configuración, si el paquete queda bajo el umbral o si Stryker no calcula puntaje.
+      - name: Cobertura y mutantes de ${{ matrix.etiqueta }}
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             base="${{ github.event.pull_request.base.sha }}"
@@ -221,7 +229,7 @@ jobs:
           else
             base=""
           fi
-          scripts/ci-mutantes.sh "$base"
+          scripts/ci-mutantes.sh "$base" --paquete "${{ matrix.paquete }}"
 
   verificacion-final:
     name: Verificación final
