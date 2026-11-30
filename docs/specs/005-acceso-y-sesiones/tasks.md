@@ -21,8 +21,9 @@
 | T9 | tester | Opus · high | T3 | sí | — | T4 a T8 | hecha |
 | T5b | tester | Opus · high | T5 | — | — | T9 | hecha |
 | T9b | tester | Opus · high | T5b, T9 | — | — | — | hecha |
-| T10 | backend | Opus · high | T9b | — | — | — | pendiente |
-| T11 | backend | Opus · high | T6, T10 | — | — | — | pendiente |
+| T10 | backend | Opus · high | T9b | — | — | — | hecha |
+| T10b | tester | Opus · high | T10 | — | — | — | pendiente |
+| T11 | backend | Opus · high | T6, T10b | — | — | — | pendiente |
 | T12 | backend | Opus · high | T7, T8, T11 | — | — | T13 | pendiente |
 | T13 | devops | Sonnet · medium | T8 | — | — | T12 | pendiente |
 | T14 | devops | Sonnet · medium | T4, T12, T13 | — | — | — | pendiente |
@@ -112,6 +113,12 @@ Contexto: `plan.md` (Contratos: Tablas); `docs/adr/0020-rol-postgres-acceso.md` 
 Hacer: `0003_acceso.sql` (rol, membresía `INHERIT FALSE`, tablas, `CHECK`, índices, `ENABLE` + `FORCE`, políticas y permisos por columna de ADR 0020); `acceso.ts`, `contexto.ts` y `enAcceso` con el ámbito en la comprobación antes del `COMMIT`
 Hecho cuando: pruebas de T5 en verde con `test:pg`; `pnpm reglas` sin hallazgos en la migración; `pnpm lint` y `pnpm typecheck` en verde
 Escalamientos: si un permiso o política exige más de lo que lista ADR 0020, lo reporta antes de concederlo
+
+### T10b · Pruebas al día con la migración 0003 (tester)
+Contexto: `docs/adr/0020-rol-postgres-acceso.md` (Decisión, permisos por columna); `packages/db/test/acceso-envoltorio.pg.test.ts` (L245-251), `acceso-permisos.pg.test.ts` (L54, L159, L182-185), `packages/db/test/arnes/migraciones.ts` (`ROLES`); `tests/aislamiento/test/politicas.pg.test.ts`, `regresion/04-permisos-de-mas.pg.test.ts`, `regresion/05-tabla-o-politica-que-escapa.pg.test.ts`; `docs/specs/005-acceso-y-sesiones/holdout/EO-5-tokens-y-enlaces.test.ts` (L218)
+Hacer: (1) `acceso-envoltorio` L245: `intentos_ingreso` no se lee ni escribe dentro de `enAcceso(deTienda(…))` (42501, ADR 0020 y `acceso-politicas`): corregir la prueba, no la migración; (2) `acceso-permisos`: comparar `update` sin depender del orden, y la consulta de `has_sequence_privilege` filtra `relkind = 'S'` en una subconsulta que no dependa del plan; (3) `ROLES` del arnés incluye `app_acceso`; (4) pruebas de 004 al día con el diseño nuevo, sin debilitar lo que protegen: `politicas` (rol y tabla global `usuarios`), `regresion/04` (4 roles `app_*`), `regresion/05` (las diez políticas de acceso en la lista conocida); (5) gitleaks marca `holdout/EO-5…:218` (generic-api-key): cambiar el valor inventado para que no parezca una clave, sin allowlist
+Hecho cuando: `test:pg` de `packages/db` y de `tests/aislamiento` en verde salvo `http-co09` (500 en `ingresar`, esperado hasta T11/T12); `pnpm reglas`, `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si una prueba de 004 protege algo que el diseño nuevo realmente rompe, lo reporta y no la cambia
 
 ### T11 · Casos de uso del acceso (backend)
 Contexto: `plan.md` (Contratos; Decisiones); `docs/adr/0020-rol-postgres-acceso.md` (Validación de cada petición); `packages/aplicacion/src/**`; `packages/db/src/index.ts`; `packages/dominio/src/tiempo/reloj.ts`
