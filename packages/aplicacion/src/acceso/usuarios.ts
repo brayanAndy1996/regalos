@@ -119,11 +119,28 @@ const ESTADO_DE: Record<Accion, 'suspendido' | 'activo' | 'eliminado'> = {
   eliminar: 'eliminado',
 };
 
-/** Con `FOR UPDATE` sobre los administradores activos, dos bajas simultáneas no dejan la plataforma sin ninguno. */
+/**
+ * Orden único de candados (H-T19-2): antes de leer nada, toda baja o reactivación toma, en una sola sentencia y por `id`,
+ * al objetivo y a todos los administradores no eliminados. El conjunto no depende de `estado`: si dependiera
+ * (`estado = 'activo'`), una transacción que ve al objetivo ya suspendido no lo bloquearía con los demás y lo tomaría después
+ * con el `UPDATE`, en sentido contrario a otra que ya sostiene a otro administrador y espera a este (40P01). Así, quien
+ * sostiene un candado de esa lista solo espera candados mayores, y dos bajas simultáneas se serializan sin ciclo.
+ * Con esto, dos bajas simultáneas tampoco dejan la plataforma sin administrador activo.
+ */
+async function bloquearObjetivoYAdministradores(tx: Tx, id: string): Promise<void> {
+  await filas(
+    tx,
+    sql`SELECT id FROM usuarios
+         WHERE estado <> 'eliminado' AND (id = ${id}::uuid OR rol = 'administrador')
+         ORDER BY id FOR UPDATE`,
+  );
+}
+
+/** Corre con los candados de `bloquearObjetivoYAdministradores` ya tomados: la lectura ve el estado vigente. */
 async function exigirOtroAdministrador(tx: Tx, id: string): Promise<void> {
   const activos = await filas<{ id: string }>(
     tx,
-    sql`SELECT id FROM usuarios WHERE rol = 'administrador' AND estado = 'activo' ORDER BY id FOR UPDATE`,
+    sql`SELECT id FROM usuarios WHERE rol = 'administrador' AND estado = 'activo'`,
   );
   if (!activos.some((a) => a.id !== id)) throw errorConNombre('ULTIMO_ADMINISTRADOR');
 }
@@ -137,6 +154,7 @@ async function cambiarEstado(deps: DepsAcceso, actor: ActorAcceso, idEscrito: st
   const ahora = deps.reloj.ahora();
 
   const cambiado = await enAcceso(alcance, async (tx) => {
+    await bloquearObjetivoYAdministradores(tx, id);
     const objetivo = await buscarGestionable(tx, actor, id);
     if (baja && objetivo.rol === 'administrador' && objetivo.estado === 'activo') await exigirOtroAdministrador(tx, id);
     const [fila] = await filas<FilaUsuario>(
