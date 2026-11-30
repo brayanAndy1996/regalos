@@ -43,3 +43,43 @@ Postgres 18 propio (`COMPOSE_PROJECT_NAME=tester004h24`, puerto 55437, `ENTORNO=
 | Catálogo `pgboss`: `job_common` con RLS forzada, INSERT/SELECT de `app_tienda` con `(data ->> 'tiendaId') = (current_setting('app.tienda_id')::uuid)::text`; 14 políticas malas y 5 tablas mal configuradas fallan con su nombre | ídem | en verde |
 | Lint | `pnpm lint` | salida 0 |
 | Tipos | `pnpm typecheck` (más `tsc --noEmit` ad hoc sobre los 3 archivos de prueba) | 18 de 18 tareas en verde; 0 errores |
+
+## T17 · Cobertura y mutantes de `packages/db` (tester, 2026-11-30)
+
+Postgres 18 propio (`COMPOSE_PROJECT_NAME=regalos-t17`, puerto 55418, `ENTORNO=prueba`, URLs de los 4 usuarios de `usuarios.sh`), migraciones con `pnpm --filter @regalos/db run migrar` como `regalos_migrador`; apagado con `docker compose -p regalos-t17 … down -v` al terminar.
+
+Pruebas nuevas: `packages/db/test/mutantes-t17.pg.test.ts` (119: palabras que controlan la transacción con separadores y comentarios anidados, `ROLLBACK TO`, `PREPARE`, protocolo extendido, `tx` usado al confirmar/revertir, transacción terminada por otra vía, ámbito por envoltorio, contextos forjados, conexión sucia que se destruye, `comprobarConexion`, `cerrarDb`); `packages/config/src/esquema-pruebas-db.t17.test.ts` (4: `produccion` con las 4 URLs nombra solo `ENTORNO`); `tests/aislamiento/test/funciones-definer.pg.test.ts` (3, H-32).
+
+| Comprobación | Comando | Resultado |
+| --- | --- | --- |
+| `test:pg` de db completo | `pnpm --filter @regalos/db test:pg` | 13 archivos; 360 de 361; **en rojo B-4** de `ronda2.adv2.pg.test.ts` («T2 no lee la nota de T1 con formas… que semgrep no ve»: T2 lee `nota de prueba uno` tras `sql.identifier('set_config')`). Las otras 7 de ese archivo, en verde |
+| `test:pg` de aislamiento (incluye H-32) | `pnpm --filter @regalos/tests-aislamiento test:pg` | 8 archivos, 119 de 119 en verde |
+| H-32: ninguna función `SECURITY DEFINER` fuera de sistema y extensiones (lista del ADR 0019 vacía) | `vitest run test/funciones-definer.pg.test.ts` | pasa con las migraciones reales (`public`, `publico`, `drizzle`, `pgboss`); la autoprueba en transacción revertida marca `SECURITY/**/DEFINER`, `SECURITY -- …\nDEFINER`, `ALTER FUNCTION … SECURITY DEFINER`, un `PROCEDURE` y un esquema con comillas; no marca un `SECURITY INVOKER` |
+| Cobertura db por archivo | `pnpm --filter @regalos/db cobertura --coverage.reportOnFailure` (sale 1 solo por B-4) | líneas 100/100/100/100; ramas: conexion 100, contexto 100, tablas 100, envoltorios 98,5 (221, `?? ''`) |
+| Cobertura config | `pnpm --filter @regalos/config cobertura` | salida 0; `esquemas.ts` pasó de 87,5 % de ramas a 100 % |
+| Mutantes db (inicial) | `stryker run` con config temporal en scratchpad que solo omite B-4 (`mutantes` no arranca con una prueba en rojo) | 61,46 % (envoltorios 56,27, contexto 72,86, conexion 72,22, tablas 88,24) |
+| Mutantes db (final) | ídem | **91,67 %**: envoltorios 93,55, conexion 94,44, contexto 84,29, tablas 88,24; 338 muertos, 14 timeout, 31 sobrevivientes, 1 sin cobertura, todos equivalentes (abajo) |
+| Mutantes config | `pnpm --filter @regalos/config mutantes` | 97,70 % (esquemas.ts 98,99; antes 91,92) |
+| Lint | `pnpm lint` | **salida 1**: 90 errores, todos en `packages/db/.stryker-tmp/` (sandbox que dejó Stryker; el hook del tester no deja borrarlo). Sin él, `eslint .` de `packages/db` sale 0 |
+| Tipos | `pnpm typecheck` (más `tsc --noEmit` ad hoc sobre los 2 archivos `.pg.test.ts`) | 18 de 18 tareas; 0 errores |
+
+Equivalentes (una línea cada uno):
+- envoltorios 46 `[\s;]` sin `+`: el bucle quita los separadores de a uno; mismo resultado.
+- envoltorios 65 `i > resto.length`: una vuelta más del bucle y devuelve `''` igual.
+- envoltorios 66 `return 'Stryker was here!'` en comentario sin cerrar: la primera palabra no está en la lista; se permite igual que con `''`.
+- envoltorios 80 `<=`: una cuarta palabra que nadie lee.
+- envoltorios 99 `primera === undefined` → `false`: `!has(undefined)` ya devuelve `false`.
+- envoltorios 143 (3) resultado del `rollback` fallido (`undefined`, `{}`, `rows` con texto): Drizzle lo descarta.
+- envoltorios 149 `objeto === null` → `false`: con `objeto` null, `texto` no es texto y ya se bloquea.
+- envoltorios 167 estado `iniciar` permite todo: en ese estado solo corre el `begin` de Drizzle; el `tx` aún no existe.
+- envoltorios 172 `default`: sin él la función devuelve `undefined`, falso igual.
+- envoltorios 199 `s !== undefined` → `true`: `s.rol` de `undefined` lanza dentro del `try` y devuelve `false`.
+- envoltorios 200 `catch {}`: devuelve `undefined`, falso igual; la conexión se destruye.
+- envoltorios 221 (2) `rows[0]?.inicio ?? ''`: la consulta siempre devuelve una fila.
+- envoltorios 224, 234, 239 estado `''` en vez de `comprobando`/`cerrado`: `permite` trata igual a todo estado que no nombra.
+- conexion 37 `query('')`: la consulta vacía también hace ida y vuelta al servidor.
+- contexto 16 (2) UUID sin `^` o sin `$`: con largo ≤ 36 y patrón de 36, la regex sin ancla equivale a la anclada.
+- contexto 27 largo → `true`: las dos regex ya acotan el largo (36 y 32).
+- contexto 48 y 54 (4 cada una) `typeof`/`=== null` → `false` o `&&`: `WeakSet.has` de un primitivo o de `null` es `false` y se lanza igual.
+- tablas 16 `uuid('')`: Drizzle usa la clave `tienda_id` como nombre.
+- tablas 21 arreglo con un texto: Drizzle descarta lo que no es índice ni restricción.
