@@ -4,9 +4,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests --exclude \"**/*.pg.test.ts\"",
+    "test:pg": "vitest run --passWithNoTests"
   },
   "devDependencies": {
+    "@regalos/aplicacion": "workspace:*",
+    "@regalos/config": "workspace:*",
+    "@regalos/db": "workspace:*",
+    "@types/pg": "8.23.1",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1",
+    "pg-boss": "12.40.0",
     "vitest": "5.1.2"
   }
 }

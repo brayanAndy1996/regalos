@@ -76,7 +76,18 @@ describe('exenciones de eslint.config.mjs (CA-12)', () => {
     expect(await severidad('packages/db/drizzle.config.ts', 'regalos/aislamiento-db')).toBe(2);
   });
 
-  it.each(['apps/api/src/eco.ts', 'packages/db/src/conexion.ts'])('%s sigue exento hasta la 004', async (archivo) => {
-    expect(await severidad(archivo, 'regalos/sin-process-env')).toBe(0);
+  // 004 · CA-12: eco.ts (ahora en packages/aplicacion) y conexion.ts dejan de estar exentos de sin-process-env.
+  it.each(['packages/aplicacion/src/plataforma/eco.ts', 'packages/db/src/conexion.ts'])(
+    '%s ya no está exento de sin-process-env (CA-12 de la 004)',
+    async (archivo) => {
+      expect(await severidad(archivo, 'regalos/sin-process-env')).toBe(2);
+    },
+  );
+
+  it('conexion.ts: process.env se reporta como error de sin-process-env', async () => {
+    const [resultado] = await eslint.lintText('export const url = process.env.DATABASE_URL;', {
+      filePath: `${RAIZ}packages/db/src/conexion.ts`,
+    });
+    expect(resultado.messages.filter((m) => m.ruleId === 'regalos/sin-process-env')).toHaveLength(1);
   });
 });

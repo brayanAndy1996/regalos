@@ -1,0 +1,80 @@
+# Spec 004 · ADR 0008 / 0019 · Roles de la aplicación (`regalos_app` y `app_*`): sin dueños, sin atributos de más,
+# sin permisos a PUBLIC y `regalos_app` solo como miembro con `INHERIT FALSE` de los `app_*`.
+rules:
+  - id: roles-app-sin-dueno
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Un rol de la aplicación (`regalos_app` o `app_*`) no es dueño de nada: el dueño se salta RLS y puede cambiar
+      permisos. El dueño es `regalos_migrador` (CA-10, ADR 0019).
+    paths:
+      include: ['**/migraciones/**/*.sql']
+    pattern-either:
+      - pattern-regex: '(?i)\bOWNER\s+TO\s+"?(?:regalos_app|app_[a-z0-9_]+)\b'
+      - pattern-regex: '(?i)\bREASSIGN\s+OWNED\s+BY\b[^;]*?\bTO\s+"?(?:regalos_app|app_[a-z0-9_]+)\b'
+      - pattern-regex: '(?i)\bAUTHORIZATION\s+"?(?:regalos_app|app_[a-z0-9_]+)\b'
+    metadata: { adr: '0008, 0019', spec: '004', ca: 'CA-10' }
+
+  - id: roles-app-sin-atributos
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Los roles de la aplicación no llevan `SUPERUSER` ni `CREATEROLE`, y sus membresías no llevan `INHERIT TRUE`
+      ni `ADMIN` (CA-10, ADR 0019).
+    paths:
+      include: ['**/migraciones/**/*.sql']
+    pattern-either:
+      - pattern-regex: '(?i)\b(?:CREATE|ALTER)\s+(?:ROLE|USER|GROUP)\s+"?(?:regalos_app|app_[a-z0-9_]+)\b[^;]*?(?<![a-z_])(?:SUPERUSER|CREATEROLE)\b'
+      - pattern-regex: '(?i)\bGRANT\b(?=[^;]*(?<![\w$])"?(?:regalos_app|app_[a-z0-9_]+)\b)[^;]*?\bINHERIT\s+(?!FALSE\b)[a-z]+'
+      - pattern-regex: '(?i)\bGRANT\b(?=[^;]*(?<![\w$])"?(?:regalos_app|app_[a-z0-9_]+)\b)[^;]*?\bADMIN\s+(?!FALSE\b)[a-z]+'
+    metadata: { adr: '0008, 0019', spec: '004', ca: 'CA-10' }
+
+  - id: permisos-sin-public
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Prohibido `GRANT … TO PUBLIC`: PUBLIC incluye a `regalos_app` y a todo rol futuro. Da el permiso al `app_*` que lo
+      necesita (CA-10, ADR 0019).
+    paths:
+      include: ['**/migraciones/**/*.sql']
+    pattern-regex: '(?i)\bGRANT\b[^;]*?\bTO\b[^;]*?(?<![\w.$])"?PUBLIC"?(?![\w.$])'
+    metadata: { adr: '0008, 0019', spec: '004', ca: 'CA-10' }
+
+  - id: permisos-default-regalos-app
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Prohibido `ALTER DEFAULT PRIVILEGES … TO regalos_app`: `regalos_app` no tiene permisos directos; los tienen los
+      `app_*` (CA-10, ADR 0019).
+    paths:
+      include: ['**/migraciones/**/*.sql']
+    pattern-regex: '(?i)\bALTER\s+DEFAULT\s+PRIVILEGES\b[^;]*?\bTO\b[^;]*?(?<![\w$])"?regalos_app\b'
+    metadata: { adr: '0008, 0019', spec: '004', ca: 'CA-10' }
+
+  - id: permisos-regalos-app-solo-membresia
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      A `regalos_app` solo se le da la membresía de los `app_*` con `WITH INHERIT FALSE` (`GRANT app_tienda TO
+      regalos_app WITH INHERIT FALSE;`); nada de permisos directos ni membresías heredables (CA-10, ADR 0008 y 0019).
+    paths:
+      include: ['**/migraciones/**/*.sql']
+    pattern-either:
+      - pattern-regex: '(?i)\bGRANT\b(?!\s+"?app_[a-z0-9_]+"?(?:\s*,\s*"?app_[a-z0-9_]+"?)*\s+TO\s+"?regalos_app"?\s+WITH\s+INHERIT\s+FALSE\s*;)[^;]*?\bTO\b[^;]*?(?<![\w$])"?regalos_app\b'
+      # Membresías por otras vías: CREATE ROLE … IN ROLE / ROLE / ADMIN / USER y ALTER GROUP … ADD USER.
+      - pattern-regex: '(?i)\bCREATE\s+(?:ROLE|USER|GROUP)\b(?=[^;]*(?<![\w$])"?(?:regalos_app|app_[a-z0-9_]+)\b)[^;]*?(?<![a-z_])(?:ROLE|ADMIN|USER|GROUP)\s+"?[a-z_]'
+      - pattern-regex: '(?i)\bALTER\s+GROUP\b(?=[^;]*(?<![\w$])"?(?:regalos_app|app_[a-z0-9_]+)\b)[^;]*?\bADD\s+USER\b'
+    metadata: { adr: '0008, 0019', spec: '004', ca: 'CA-10' }
+
+  # Spec 004 · ADR 0019 · Ningún rol se concede a un `app_*`: con la herencia por omisión, `GRANT app_plataforma TO
+  # app_tienda` le da a la tienda los permisos de la plataforma (spec 004, A-10). Un `GRANT` sin `ON` es de roles.
+  - id: roles-app-sin-membresia-entre-roles
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Prohibido conceder un rol a un `app_*` (`GRANT app_plataforma TO app_tienda`): el `app_*` heredaría sus permisos.
+      Los `app_*` solo reciben permisos sobre objetos (`GRANT … ON … TO app_*`) (CA-10, ADR 0019).
+    paths:
+      include: ['**/migraciones/**/*.sql']
+    pattern-regex: '(?is)\bGRANT\b(?![^;]*?\bON\b)[^;]*?\bTO\b[^;]*?(?<![\w$.])"?app_[a-z0-9_]+"?(?![\w$])'
+    metadata: { adr: '0008, 0019', spec: '004', ca: 'CA-10' }

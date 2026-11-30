@@ -1,0 +1,36 @@
+name: Preparar Postgres
+description: >-
+  Crea los usuarios de infra/postgres/usuarios.sh en el servicio postgres del job, aplica las migraciones reales
+  como regalos_migrador y deja las URL de la base en el entorno de los pasos siguientes (ADR 0019).
+  Requiere: checkout, pnpm instalado y @regalos/db compilado; PG_BASE, PG_ADMIN, PG_CLAVE_ADMIN y REGALOS_CLAVE_* en el entorno.
+runs:
+  using: composite
+  steps:
+    - name: Crear los usuarios de la aplicación
+      shell: bash
+      env:
+        PGHOST: localhost
+        PGPORT: "5432"
+        PGPASSWORD: ${{ env.PG_CLAVE_ADMIN }}
+        POSTGRES_USER: ${{ env.PG_ADMIN }}
+        POSTGRES_DB: ${{ env.PG_BASE }}
+      run: |
+        for i in $(seq 1 30); do pg_isready -q && break; sleep 2; done
+        sh infra/postgres/usuarios.sh
+
+    - name: Exportar las URL de la base
+      shell: bash
+      run: |
+        destino="localhost:5432/${PG_BASE}"
+        {
+          echo "ENTORNO=prueba"
+          echo "DATABASE_URL=postgres://regalos_app:${REGALOS_CLAVE_APP}@${destino}"
+          echo "DATABASE_URL_COLA=postgres://regalos_cola:${REGALOS_CLAVE_COLA}@${destino}"
+          echo "DATABASE_URL_MIGRADOR=postgres://regalos_migrador:${REGALOS_CLAVE_MIGRADOR}@${destino}"
+          echo "DATABASE_URL_ADMIN=postgres://${PG_ADMIN}:${PG_CLAVE_ADMIN}@${destino}"
+        } >> "$GITHUB_ENV"
+
+    - name: Aplicar las migraciones reales
+      shell: bash
+      run: |
+        DATABASE_URL="$DATABASE_URL_MIGRADOR" pnpm --filter @regalos/db run migrar

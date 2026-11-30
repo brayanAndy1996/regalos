@@ -25,7 +25,7 @@ beforeAll(() => {
 afterAll(() => tmp?.borrar());
 
 describe('worker · config inválida al arrancar', () => {
-  it('CA-1: ENTORNO=produccion sin DATABASE_URL sale con 1 y una línea config.invalida', async () => {
+  it('CA-1: ENTORNO=produccion sin DATABASE_URL ni DATABASE_URL_COLA sale con 1 y una línea config.invalida', async () => {
     const r = await ejecutar([MAIN], { env: { ENTORNO: 'produccion' }, cwd: tmp.ruta, limiteMs: 10_000 });
 
     expect(r.codigo, `debía salir con 1; salida:\n${r.salida}`).toBe(1);
@@ -34,7 +34,8 @@ describe('worker · config inválida al arrancar', () => {
     const linea = todas[0]?.json;
     expect(linea, `la línea no es un objeto JSON:\n${r.salida}`).toBeDefined();
     expect(linea?.evento).toBe('config.invalida');
-    expect(linea?.variables).toEqual(['DATABASE_URL']);
+    // 004: el worker exige también la URL de la cola (regalos_cola, ADR 0019).
+    expect(linea?.variables).toEqual(['DATABASE_URL', 'DATABASE_URL_COLA']);
   }, 30_000);
 });
 

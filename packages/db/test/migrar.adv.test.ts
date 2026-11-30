@@ -38,7 +38,11 @@ describe('adversario · migraciones', () => {
     // Un puerto libre en 127.0.0.1: nadie escucha, la conexión se rechaza.
     const puerto = await puertoLibre();
     const r = await ejecutar([PRINCIPAL], {
-      env: { DATABASE_URL: `postgres://u:${CLAVE}@127.0.0.1:${puerto}/x` },
+      // 004: también la URL de la cola (regalos_cola), con su clave inventada.
+      env: {
+        DATABASE_URL: `postgres://u:${CLAVE}@127.0.0.1:${puerto}/x`,
+        DATABASE_URL_COLA: `postgres://c:${CLAVE}@127.0.0.1:${puerto}/x`,
+      },
       cwd: tmp.ruta,
       limiteMs: 20_000,
     });

@@ -11,8 +11,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
     "dev": "nest start --watch",
-    "start": "node dist/main.js",
-    "eco": "node dist/eco.js"
+    "start": "node dist/main.js"
   },
   "dependencies": {
     "@nestjs/common": "12.6.3",

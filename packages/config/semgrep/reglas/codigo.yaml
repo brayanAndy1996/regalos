@@ -9,13 +9,16 @@ rules:
     paths:
       include: ['**/*.ts', '**/*.tsx']
       exclude: ['**/aplicacion/src/inventario/**']
-    pattern-either:
-      - pattern: $DB.insert($T). ...
-      - pattern: $DB.update($T). ...
-      - pattern: $DB.delete($T). ...
-    metavariable-regex:
-      metavariable: $T
-      regex: '^(existencias|reservas|movimientosStock|movimientos_stock)$'
+    # `metavariable-regex` va dentro de `patterns`: suelto junto a `pattern-either`, semgrep lo ignora y marcaba
+    # cualquier `.insert/.update/.delete` (spec 004, T9).
+    patterns:
+      - pattern-either:
+          - pattern: $DB.insert($T). ...
+          - pattern: $DB.update($T). ...
+          - pattern: $DB.delete($T). ...
+      - metavariable-regex:
+          metavariable: $T
+          regex: '^(existencias|reservas|movimientosStock|movimientos_stock)$'
     metadata: { adr: '0013, 0016', ca: 'CA-5' }
 
   - id: stock-solo-servicio-de-reservas-sql
@@ -52,3 +55,123 @@ rules:
       exclude: ['**/docs/**', '**/*.md']
     pattern-regex: '(?i)NEXT_PUBLIC_\w*(SECRET|TOKEN|PASSWORD|PRIVATE|API_?KEY|SERVICE_ROLE)\w*'
     metadata: { adr: '0016', ca: 'CA-5' }
+
+  # Spec 004 · ADR 0019 · Solo los envoltorios cambian el rol y las variables de la sesión.
+  - id: sesion-solo-en-envoltorios
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      `SET ROLE`, `RESET ROLE`, `SET LOCAL`, `SET app.*`, `SET SESSION AUTHORIZATION` y `set_config(` solo van en
+      `packages/db/src/envoltorios.ts`: fuera de ahí permiten saltar de tienda o subir a plataforma. Tampoco
+      disfrazados: identificadores `U&"…"` ni piezas sueltas en `sql.raw`/`sql.identifier` (`'ROLE'`, `'set_config'`,
+      `'LOCAL'`, `'SESSION'`, `'app'`, `'SET'`). Usa `enTienda`, `enPublico` o `enPlataforma` (ADR 0019).
+    paths:
+      include: ['**/*.ts', '**/*.tsx', '**/*.mts', '**/*.cts', '**/*.js', '**/*.mjs', '**/*.cjs']
+      exclude:
+        - '**/packages/db/src/envoltorios.ts'
+        - '**/test/**'
+        - '**/tests/**'
+    # Postgres acepta comentarios (`/**/`, `-- …`) donde va un espacio, nombres entre comillas (`"set_config"`,
+    # `"app"."tienda_id"`, `"role"`) y espacios alrededor del punto: las reglas los contemplan (spec 004, A-5).
+    # El SQL va dentro de código JS: `\n`, `\r` y `\t` escritos así también separan (spec 004, B-4; los demás
+    # escapes los marca `sql-sin-texto-armado`). Un `-- …` termina en el salto real o en `\n`.
+    # Separador SQL: `(?:\s|\\[nrt]|/\*[\s\S]*?\*/|--[^\n]*?(?:\n|\\n|$))`.
+    pattern-either:
+      - pattern-regex: '(?i)\b(?:RE)?SET(?:\s|\\[nrt]|/\*[\s\S]*?\*/|--[^\n]*?(?:\n|\\n|$))+(?:(?:LOCAL|SESSION)(?:\s|\\[nrt]|/\*[\s\S]*?\*/|--[^\n]*?(?:\n|\\n|$))+)?"?(?:ROLE|session_authorization)"?\b'
+      - pattern-regex: '(?i)\bSET(?:\s|\\[nrt]|/\*[\s\S]*?\*/|--[^\n]*?(?:\n|\\n|$))+LOCAL\b'
+      - pattern-regex: '(?i)\bSET(?:\s|\\[nrt]|/\*[\s\S]*?\*/|--[^\n]*?(?:\n|\\n|$))+(?:SESSION(?:\s|\\[nrt]|/\*[\s\S]*?\*/|--[^\n]*?(?:\n|\\n|$))+)?"?app"?(?:\s|\\[nrt]|/\*[\s\S]*?\*/)*\.'
+      - pattern-regex: '(?i)\b(?:RE)?SET(?:\s|\\[nrt]|/\*[\s\S]*?\*/|--[^\n]*?(?:\n|\\n|$))+SESSION(?:\s|\\[nrt]|/\*[\s\S]*?\*/|--[^\n]*?(?:\n|\\n|$))+AUTHORIZATION\b'
+      - pattern-regex: '(?i)(?<![\w$])"?set_config"?(?:\s|\\[nrt]|/\*[\s\S]*?\*/)*\('
+      # Identificador o cadena con escapes Unicode de Postgres (`U&"set\005fconfig"`): solo sirve para esconder un
+      # nombre (spec 004, B-4).
+      - pattern-regex: '(?i)(?<![\w$])U&["'']'
+      # Piezas sensibles dentro de `sql.raw('…')` o `sql.identifier('…')`, que la plantilla `sql` compone con el resto
+      # (`SET ${sql.raw('ROLE')} …`, `${sql.identifier('set_config')}(…)`; spec 004, B-4).
+      - pattern-regex: '(?i)\.(?:raw|identifier)\s*\(\s*([`''"])(?:(?!\1)[^\\]|\\.)*?(?<![\w$])(?:role|set_config|session|session_authorization|authorization|local|app|(?:re)?set(?=\s*\1))(?![\w$])'
+    metadata: { adr: '0019', spec: '004' }
+
+  # Spec 004 · ADR 0019 · Sin SQL armado con texto: `sql.raw` solo con un literal fijo, y `query`/`execute` nunca con
+  # una cadena concatenada o una plantilla con `${…}` (se parametriza con `sql\`…\`` o `$1`). Así no se arma
+  # `SET ROLE …` ni `set_config(…)` por partes que las reglas de texto no ven (spec 004, A-6).
+  - id: sql-sin-texto-armado
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      SQL armado con texto: `sql.raw` solo admite un literal fijo, y `query`/`execute` no reciben cadenas concatenadas
+      ni plantillas con `${…}`. Usa la plantilla `sql\`…\`` de Drizzle o parámetros `$1` (ADR 0019). Dentro del SQL
+      no van escapes de JavaScript salvo `\n`, `\r`, `\t` y los de comillas, `$` o `\`: el resto (`\x52`, la `u` con
+      cuatro dígitos, `\R`, `\` y salto de línea) esconde letras que Drizzle sí manda a Postgres.
+    paths:
+      include: ['**/*.ts', '**/*.tsx', '**/*.mts', '**/*.cts', '**/*.js', '**/*.mjs', '**/*.cjs']
+      exclude:
+        - '**/test/**'
+        - '**/tests/**'
+    pattern-either:
+      - patterns:
+          - pattern: $SQL.raw($X, ...)
+          - pattern-not: $SQL.raw("...", ...)
+      # Para semgrep, `"..."` también cubre una plantilla con `${…}`: se marca aparte.
+      - pattern: $SQL.raw(`...${$E}...`, ...)
+      - pattern: $C.query($A + $B, ...)
+      - pattern: $C.execute($A + $B, ...)
+      - pattern: $C.query(`...${$E}...`, ...)
+      - pattern: $C.execute(`...${$E}...`, ...)
+      - pattern: $C.query($S.concat(...), ...)
+      - pattern: $C.execute($S.concat(...), ...)
+      - pattern: $C.query($L.join(...), ...)
+      - pattern: $C.execute($L.join(...), ...)
+      # Escapes de JavaScript dentro del SQL: semgrep ve el texto fuente (`SET \x52OLE`) y Drizzle manda el ya
+      # interpretado (`SET ROLE`); las reglas de texto no los ven (spec 004, B-4).
+      - patterns:
+          - pattern-either:
+              - pattern-inside: $TAG`...`
+              - pattern-inside: $S.raw("...", ...)
+              - pattern-inside: $C.execute("...", ...)
+              - pattern-inside: $C.query("...", ...)
+          # `String.raw` no interpreta escapes: lo que se ve es lo que se manda.
+          - pattern-not-inside: String.raw`...`
+          - pattern-regex: '(?<!\\)(?:\\\\)*\\(?![nrt\\`''"$])'
+    metadata: { adr: '0019', spec: '004' }
+
+  # Spec 004 · ADR 0019 · Solo los envoltorios abren y cierran la transacción. Un `COMMIT` (o `END`) dentro de `fn`
+  # confirma lo escrito aunque después falle o salte `ContextoAlterado`; `ROLLBACK`, `ABORT`, `SAVEPOINT` y
+  # `RELEASE` cambian lo que el envoltorio revierte (spec 004, B-3). Se mira dentro de cadenas y plantillas.
+  - id: transaccion-solo-en-envoltorios
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      `COMMIT`, `ROLLBACK`, `END`, `ABORT`, `BEGIN`, `START TRANSACTION`, `SAVEPOINT` y `RELEASE` no van en el SQL
+      del código: la transacción la abre y la cierra el envoltorio (`enTienda`, `enPublico`, `enPlataforma`) y un
+      error dentro de `fn` debe revertirlo todo (ADR 0019).
+    paths:
+      include: ['**/*.ts', '**/*.tsx', '**/*.mts', '**/*.cts', '**/*.js', '**/*.mjs', '**/*.cjs']
+      exclude:
+        - '**/packages/db/src/envoltorios.ts'
+        - '**/test/**'
+        - '**/tests/**'
+    # Separador SQL como en `sesion-solo-en-envoltorios`; lo que sigue a la palabra va en `(?=…)` porque el cierre
+    # de la plantilla queda fuera del rango de `pattern-inside`. Para no confundir el SQL con texto común
+    # (`'rollback solicitado'`, `'flex-end'`, el evento `'abort'`), cada palabra se marca en su forma de sentencia:
+    # `COMMIT`/`ROLLBACK` seguidas del fin de la cadena, `;`, `${`, `WORK`, `TRANSACTION`, `AND`, `TO` o `PREPARED`;
+    # `END`/`ABORT` seguidas de `WORK`, `TRANSACTION` o `AND [NO] CHAIN` (sin confundir `CASE … END`); `RELEASE`,
+    # `BEGIN`, `START`/`PREPARE TRANSACTION`, `END` y `ABORT` al empezar una sentencia; `SAVEPOINT` siempre.
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern-inside: $TAG`...`
+              - pattern-inside: '`...`'
+              - pattern-inside: '"..."'
+          - pattern-either:
+              - pattern-regex: '(?i)(?<![\w$.-])(?:COMMIT|ROLLBACK)(?=(?:\s|\\[nrt]|/\*[\s\S]*?\*/|--[^\n]*?(?:\n|\\n|$))*(?:;|[`''"]|\$\{|\b(?:WORK|TRANSACTION|AND|TO|PREPARED)\b))'
+              - pattern-regex: '(?i)(?<![\w$.-])(?:END|ABORT)(?:\s|\\[nrt]|/\*[\s\S]*?\*/|--[^\n]*?(?:\n|\\n|$))+(?:WORK|TRANSACTION|AND(?:\s|\\[nrt]|/\*[\s\S]*?\*/|--[^\n]*?(?:\n|\\n|$))+(?:NO(?:\s|\\[nrt]|/\*[\s\S]*?\*/|--[^\n]*?(?:\n|\\n|$))+)?CHAIN)\b'
+              - pattern-regex: '(?i)(?<![\w$.-])SAVEPOINT(?![\w$-])'
+              - pattern-regex: '(?i)[`''";](?:\s|\\[nrt]|/\*[\s\S]*?\*/|--[^\n]*?(?:\n|\\n|$))*(?:RELEASE|BEGIN|(?:START|PREPARE)(?:\s|\\[nrt]|/\*[\s\S]*?\*/|--[^\n]*?(?:\n|\\n|$))+TRANSACTION)(?![\w$-])'
+              - pattern-regex: '(?i)[`;](?:\s|\\[nrt]|/\*[\s\S]*?\*/|--[^\n]*?(?:\n|\\n|$))*(?:END|ABORT)(?![\w$-])'
+      # Sentencia entera en una cadena que va directo a la base: `tx.execute('end')`, `sql.raw('abort')`.
+      - patterns:
+          - pattern-either:
+              - pattern-inside: $S.raw("...", ...)
+              - pattern-inside: $C.execute("...", ...)
+              - pattern-inside: $C.query("...", ...)
+          - pattern-regex: '(?i)[`''"](?:\s|\\[nrt]|/\*[\s\S]*?\*/|--[^\n]*?(?:\n|\\n|$))*(?:END|ABORT)(?![\w$-])'
+    metadata: { adr: '0019', spec: '004' }

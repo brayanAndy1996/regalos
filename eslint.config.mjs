@@ -3,20 +3,6 @@ import base from './packages/config/eslint-base.mjs';
 
 export default [
   ...base,
-  // Deuda transitoria de la spec 001 (eco y conexión a la base): leen process.env,
-  // usan console y la conexión cruda porque aún no existen config validada, logger ni envoltorios (ADR 0008/0016).
-  // Cada archivo sale de esta lista cuando lo migre su spec (acceso/config/logger). No agregar archivos nuevos aquí.
-  {
-    files: [
-      'apps/api/src/eco.ts',
-      'packages/db/src/conexion.ts',
-    ],
-    rules: {
-      'regalos/sin-process-env': 'off',
-      'regalos/aislamiento-db': 'off',
-      'no-console': 'off',
-    },
-  },
   {
     // pg-boss exige `any[]` en `executeSql` (tipo de su interfaz de base propia).
     files: ['packages/db/src/adaptador-boss.ts'],
