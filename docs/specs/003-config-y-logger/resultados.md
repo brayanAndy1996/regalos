@@ -159,3 +159,70 @@ Escenarios ocultos (holdout/, solo el tester): 5 archivos, 40 casos → 39 pasan
          (incluye `next build` de panel y marketplace con 0 marcas del servidor en .next/static)
   Contraprueba: con window definido, importar packages/config/dist/web.js lanza Error y exit no se llama → sin fuga (hallazgo 1)
 ```
+
+---
+
+## T20 · Reverificación tras T17 a T19
+
+T20 (tester), 2026-11-30, sobre HEAD `ce51d4e` (T17 `7bb6a45`, T18 `29cd721`, T19 `ce51d4e`). Node 22.23.5, pnpm 10.28.0. Sin cambios de código ni de pruebas.
+
+| CA | Cómo se verificó | Resultado |
+| --- | --- | --- |
+| CA-10 (worker sin latido) | `apps/worker/dist/main.js` recién compilado contra el Postgres real de `infra/compose.dev.yml`, 62 s tras `worker.listo` y luego SIGTERM | pasa: sigue vivo, cierra con 0 |
+| CA-11a | pruebas visibles de T17 en `web.test.ts` y el caso de EO-5 que fallaba en T14 | pasa |
+| CA-13 | install, lint, typecheck, build (dos veces), test, cobertura, mutantes y 40 ocultos | **pasa** |
+
+### Escenarios ocultos
+```text
+$ pnpm --filter @regalos/config exec vitest run --config ../../docs/specs/003-config-y-logger/holdout/vitest.config.mjs
+→ exit 0 · Test Files 5 passed (5) · Tests 40 passed (40)
+  EO-1  7/7 · EO-2 13/13 · EO-3 10/10 · EO-4 4/4 · EO-5 6/6
+  El caso de EO-5 que fallaba en T14 (hallazgo 1, H-19) ahora pasa: 39 → 40.
+```
+
+### Worker sin latido contra Postgres real
+```text
+$ docker compose -f infra/compose.dev.yml up -d --no-build --wait postgres   → postgres Up (healthy)
+  (solo la base: las imágenes locales del worker eran de T14, con latido; se corrió el dist actual,
+   en el que src/main.ts y dist/main.js tienen 0 apariciones de setInterval)
+$ env -i PATH HOME node apps/worker/dist/main.js    (config del repositorio: ENTORNO=desarrollo y DATABASE_URL por defecto → localhost:5432)
+  worker.listo a ~1 s · a los 62 s tras worker.listo: VIVO (kill -0) · kill -TERM → exit 0
+  {"nivel":"info","hora":"…","servicio":"worker","evento":"worker.listo"}
+  {"nivel":"info","hora":"…","servicio":"worker","evento":"worker.cerrando","senal":"SIGTERM"}
+  {"nivel":"info","hora":"…","servicio":"worker","evento":"worker.cerrado"}
+  3 líneas, 0 que no son JSON · esquema pgboss creado en la base (conexión real)
+$ docker compose -f infra/compose.dev.yml down · dockerd apagado
+→ pg-boss real mantiene vivo el proceso: no hace falta reponer el latido (T19 se queda).
+```
+
+### Comandos del repositorio
+```text
+$ pnpm install --frozen-lockfile   → exit 0 · "Lockfile is up to date … Already up to date"
+$ pnpm lint                        → exit 0 · sin avisos ni errores
+$ pnpm typecheck --force           → exit 0 · Tasks: 18 successful, 18 total
+$ pnpm build --force  (1.ª)        → exit 0 · Tasks: 11 successful, 11 total
+$ pnpm build --force  (2.ª)        → exit 0 · Tasks: 11 successful, 11 total
+$ pnpm test --force                → exit 0 · Tasks: 21 successful, 21 total
+  @regalos/config 25 archivos · 553 pasan (528 en T14 + las de CA-11a) · api 8 · worker 5 · panel 2 · marketplace 2 · contracts 2
+  @regalos/db 2 pasan, 1 omitida (CA-10 de migraciones requiere Postgres; pasó en T14)
+```
+
+Advertencia de Next en el build (reproducible, no intermitente): en las **dos** corridas y en las **dos** apps (panel y marketplace),
+Turbopack imprime «Turbopack build encountered 1 warning: ./packages/config/dist/web.js:39:9 · A Node.js API is used
+(process.stderr …) which is not supported in the Edge Runtime», con la traza «Edge Instrumentation: dist/web.js ← src/instrumentation.ts».
+Ninguna de las dos corridas falló (exit 0, 11/11). La llamada a `process.stderr` en `validarConfigWebAlArrancar` ya estaba antes
+de T18 (no la introdujo la guarda). El fallo del build intermedio que reportó el orquestador **no se reprodujo**; la advertencia sí, siempre.
+
+### Cobertura y mutantes
+```text
+$ pnpm --filter @regalos/config cobertura → exit 0 · 553 pruebas · "9 files fully covered, 1 empty file skipped"
+  Statements 100 % (190/190) · Branches 100 % (124/124) · Functions 100 % (50/50) · Lines 100 % (168/168)
+  web.ts 100 (18/18) · ramas 100 (8/8)   (T14: 15/15 y 8/8)
+  cargar, entorno, esquemas, campos, errores, logger, nest, proceso: 100 / 100, igual que T14; index.ts sin líneas ejecutables
+
+$ pnpm --filter @regalos/config mutantes → exit 0
+  All files 97.47 · muertos 459 · timeout 4 · sobreviven 12 · sin cobertura 0 · errores 1
+  web.ts 97.56 (40 muertos, 1 sobrevive en web.ts:25, 1 error) · campos.ts 95.88 (7) · nest.ts 90.91 (3) · esquemas.ts 98.11 (1)
+  errores, logger, proceso, cargar, entorno: 100
+  "Final mutation score of 97.47 is greater than or equal to break threshold 80"
+```
