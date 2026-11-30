@@ -42,39 +42,44 @@ type Estado = 'abierto' | 'comprobando' | 'confirmar' | 'revertir' | 'cerrado';
  * Cliente que Drizzle ve en lugar de la conexión del pool. Mientras corre la función deja pasar
  * todo; después solo el `commit` o `rollback` del propio Drizzle; al terminar, nada: un `tx` que se
  * escapa lanza `TransaccionTerminada` sin tocar la conexión, que ya volvió al pool.
+ * El estado lo lee de `envolver` y no tiene setter: desde afuera no se puede reabrir.
  * (El nombre no puede llevar «Pool»: Drizzle lo trataría como un pool.)
  */
 class ClienteProtegido {
-  #estado: Estado = 'abierto';
   readonly #cliente: pg.PoolClient;
+  readonly #estado: () => Estado;
+  #nombradas = false;
 
-  constructor(cliente: pg.PoolClient) {
+  constructor(cliente: pg.PoolClient, estado: () => Estado) {
     this.#cliente = cliente;
+    this.#estado = estado;
   }
 
-  set estado(estado: Estado) {
-    this.#estado = estado;
+  /** `true` si alguna consulta usó una sentencia preparada con nombre (pg la recuerda por conexión). */
+  get usoNombradas(): boolean {
+    return this.#nombradas;
   }
 
   query(config: unknown, valores?: unknown): Promise<unknown> {
     const texto = typeof config === 'string' ? config : (config as { text?: unknown } | null)?.text;
-    if (!this.#permite(texto)) return Promise.reject(new TransaccionTerminada('la transacción del envoltorio ya terminó'));
+    if (!permite(this.#estado(), texto)) return Promise.reject(new TransaccionTerminada('la transacción del envoltorio ya terminó'));
+    if ((config as { name?: unknown } | null)?.name) this.#nombradas = true;
     const consulta = (this.#cliente.query as (c: unknown, v?: unknown) => Promise<unknown>).call(this.#cliente, config, valores);
     // Si el `rollback` falla, la conexión se destruye igual: así Drizzle relanza el error original.
     return texto === 'rollback' ? consulta.catch(() => ({ rows: [], rowCount: null })) : consulta;
   }
+}
 
-  #permite(texto: unknown): boolean {
-    switch (this.#estado) {
-      case 'abierto':
-        return true;
-      case 'confirmar':
-        return texto === 'commit' || texto === 'rollback';
-      case 'revertir':
-        return texto === 'rollback';
-      default:
-        return false;
-    }
+function permite(estado: Estado, texto: unknown): boolean {
+  switch (estado) {
+    case 'abierto':
+      return true;
+    case 'confirmar':
+      return texto === 'commit' || texto === 'rollback';
+    case 'revertir':
+      return texto === 'rollback';
+    default:
+      return false;
   }
 }
 
@@ -91,9 +96,14 @@ async function comprobarSesion(cliente: pg.PoolClient, rol: Rol, ambito: Ambito,
   }
 }
 
-/** Después del COMMIT: la conexión vuelve al pool sin rol, tienda ni ámbito; si no, se destruye. */
+/**
+ * Después del COMMIT: `DISCARD ALL` borra todo estado de sesión que deje la función (cursores `WITH HOLD`,
+ * `SET` sin `LOCAL`, temporales, `LISTEN`, candados de aviso, sentencias preparadas) y luego se comprueba
+ * que no quedan rol, tienda ni ámbito. Si algo falla, la conexión no vuelve al pool: se destruye.
+ */
 async function sesionLimpia(cliente: pg.PoolClient): Promise<boolean> {
   try {
+    await cliente.query('DISCARD ALL');
     const s = await leerSesion(cliente);
     return s !== undefined && s.rol === s.sesion && s.tienda === '' && s.ambito === '';
   } catch {
@@ -108,7 +118,8 @@ function sinManejar(): void {
 async function envolver<T>(rol: Rol, ambito: Ambito, tienda: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   const cliente = await poolPrivado().connect();
   cliente.on('error', sinManejar);
-  const protegido = new ClienteProtegido(cliente);
+  let estado: Estado = 'abierto';
+  const protegido = new ClienteProtegido(cliente, () => estado);
   let limpia = false;
   try {
     const db = drizzle({ client: protegido as unknown as pg.Client });
@@ -117,20 +128,21 @@ async function envolver<T>(rol: Rol, ambito: Ambito, tienda: string, fn: (tx: Tx
       await cliente.query(FIJAR_SESION, [ambito, tienda]);
       try {
         const valor = await fn(tx);
-        protegido.estado = 'comprobando';
+        estado = 'comprobando';
         await comprobarSesion(cliente, rol, ambito, tienda);
-        protegido.estado = 'confirmar';
+        estado = 'confirmar';
         return valor;
       } catch (e) {
-        protegido.estado = 'revertir';
+        estado = 'revertir';
         throw e;
       }
     });
-    protegido.estado = 'cerrado';
-    limpia = await sesionLimpia(cliente);
+    estado = 'cerrado';
+    // `DISCARD ALL` borra también las sentencias con nombre que pg cree preparadas: esa conexión no se reutiliza.
+    limpia = !protegido.usoNombradas && (await sesionLimpia(cliente));
     return resultado;
   } finally {
-    protegido.estado = 'cerrado';
+    estado = 'cerrado';
     cliente.off('error', sinManejar);
     // Con error (o con la sesión sucia) la conexión no vuelve al pool: se destruye.
     cliente.release(!limpia);
