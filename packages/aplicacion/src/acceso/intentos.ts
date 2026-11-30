@@ -88,3 +88,18 @@ export async function reservarIntento(tx: Tx, clave: Buffer, limite: number, aho
 export async function reiniciarConteo(tx: Tx, clave: Buffer): Promise<void> {
   await tx.execute(sql`DELETE FROM intentos_ingreso WHERE clave = ${clave}`);
 }
+
+/**
+ * Un ingreso correcto no es un fallo: devuelve el intento que reservó la clave (la IP cuenta fallos, PA-3). Quien acierta
+ * no puede reiniciar el conteo de la IP, pero tampoco gasta de su cupo; si el intento había llegado al límite, el bloqueo
+ * que dejó solo por él se levanta.
+ */
+export async function devolverIntento(tx: Tx, clave: Buffer, limite: number): Promise<void> {
+  await tx.execute(
+    sql`UPDATE intentos_ingreso
+           SET fallos = fallos - 1,
+               bloqueado_hasta = CASE WHEN fallos - 1 < ${limite} THEN NULL ELSE bloqueado_hasta END
+         WHERE clave = ${clave} AND fallos > 0`,
+  );
+  await tx.execute(sql`DELETE FROM intentos_ingreso WHERE clave = ${clave} AND fallos <= 0`);
+}

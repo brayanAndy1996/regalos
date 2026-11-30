@@ -2,7 +2,15 @@ import { sql } from 'drizzle-orm';
 import { errorConNombre, normalizarCelular, type EstadoUsuario, type Rol, type UsuarioSesion } from '@regalos/contracts';
 import { verificarContrasena } from './contrasenas.js';
 import { enGlobal, filas, marca } from './datos.js';
-import { LIMITE_POR_CELULAR, LIMITE_POR_IP, claveDeCelular, claveDeIp, reiniciarConteo, reservarIntento } from './intentos.js';
+import {
+  LIMITE_POR_CELULAR,
+  LIMITE_POR_IP,
+  claveDeCelular,
+  claveDeIp,
+  devolverIntento,
+  reiniciarConteo,
+  reservarIntento,
+} from './intentos.js';
 import { politicaDeSesion } from './politica-sesion.js';
 import { generarToken, hashDeToken } from './tokens.js';
 import type { DepsAcceso } from './tipos.js';
@@ -73,13 +81,14 @@ export async function ingresar(deps: DepsAcceso, entrada: EntradaIngresar): Prom
     throw errorConNombre('ACCESO_SUSPENDIDO');
   }
 
-  // 3. Éxito: reinicia el conteo del celular y crea la sesión.
+  // 3. Éxito: reinicia el conteo del celular, devuelve el intento de la IP (solo cuentan fallos) y crea la sesión.
   const politica = politicaDeSesion(usuario.rol);
   const token = generarToken();
   const venceEn = new Date(ahora.getTime() + politica.duracionMaximaMs);
   const venceInactividad = new Date(ahora.getTime() + politica.inactividadMs);
   await enGlobal(async (tx) => {
     await reiniciarConteo(tx, claveDeCelular(usuario.celular));
+    await devolverIntento(tx, claveDeIp(entrada.ip), LIMITE_POR_IP);
     await tx.execute(
       sql`INSERT INTO sesiones (usuario_id, token_hash, creada_en, ultimo_uso_en, vence_inactividad_en, vence_en)
             VALUES (${usuario.id}, ${hashDeToken(token)}, ${marca(ahora)}, ${marca(ahora)},
