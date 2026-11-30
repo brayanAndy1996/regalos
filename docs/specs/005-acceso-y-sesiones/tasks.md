@@ -43,8 +43,9 @@
 | T18b | arquitecto | Opus · high | T17 | — | — | T18a | hecha |
 | T18c | adversario | Opus · high | T18a, T18b | — | — | — | hecha |
 | T18 | backend / devops | según el archivo | T18c | — | — | — | hecha |
-| T19 | tester | Opus · high | T16 (o T18) | — | — | — | pendiente |
-| T20 | devops | Sonnet · medium | T19 | — | — | — | pendiente |
+| T19 | tester | Opus · high | T16 (o T18) | — | — | — | hecha |
+| T19c | backend | Opus · high | T19 | — | — | — | pendiente |
+| T20 | devops | Sonnet · medium | T19, T19c | — | — | — | pendiente |
 | T21 | tester | Opus · high | T20 | — | — | — | pendiente |
 | T22 | arquitecto | Opus · high | T21 | — | — | — | pendiente |
 | T23 | devops | Sonnet · medium | T22 | — | — | — | pendiente |
@@ -258,9 +259,15 @@ Hacer: con Postgres de `pnpm dev:docker`, `cobertura` y `mutantes` de `@regalos/
 Hecho cuando: cobertura ≥ 90 % por archivo (líneas y ramas) y mutantes muertos ≥ 80 % en los tres; `pnpm lint` y `pnpm typecheck` en verde
 Escalamientos: si un mutante solo muere cambiando producción, lo reporta
 
+### T19c · Bloqueo mortal en `exigirOtroAdministrador` (backend)
+Contexto: `spec.md` (CA de bajas simultáneas de administradores: «nunca 500»); `packages/aplicacion/src/acceso/usuarios.ts` (`cambiarEstado`, `buscarGestionable`, `exigirOtroAdministrador`); `docs/specs/005-acceso-y-sesiones/resultados.md` (H-T19-2); `apps/api/test/ronda2.adv2.pg.test.ts` (ADV2-11)
+Hacer: eliminar el 40P01 intermitente (candados en un orden único: administradores activos por `id` antes de tocar al objetivo, o equivalente; no vale solo reintentar sin explicar la causa). Sin cambiar el contrato ni las reglas de negocio. Si hace falta una prueba nueva, la pide al tester; la existente ADV2-11 repetida debe quedar estable
+Hecho cuando: ADV2-11 repetida 40 veces seguidas sin un solo 500 (comando y salida en el reporte); `pnpm --filter @regalos/aplicacion test:pg`, `pnpm --filter @regalos/api test:pg`, `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si el orden de candados exige tocar el contrato o la migración, para y lo reporta
+
 ### T20 · Tiempo del job `mutantes` y CA-20 (devops)
 Contexto: `.github/workflows/ci-completo.yml` (job `mutantes`); `scripts/ci-mutantes.sh`; duraciones de T19
-Hacer: `timeout-minutes` = suma medida en T19 × ≥ 1.5 (o un job por paquete con su límite); comprobar CA-20 una vez: con el umbral subido por línea de comando, el script sale en rojo y muestra el puntaje
+Hacer: `apps/api/stryker.config.mjs` con `tempDirName: '../../.stryker-tmp'` (H-T19-1); `packages/db/vitest.pg.config.ts` con `acceso.ts` en `coverage.include` (H-T19-3); `timeout-minutes` = tiempo medido en T19 (aplicación 26 min, API 22 min, db 155 min con contención) × ≥ 1.5, mejor un job por paquete con su límite, o `ignoreStatic` en db (H-T19-5); `--force` donde se use `--incremental` (H-T19-6); comprobar CA-20 una vez: con el umbral subido por línea de comando, el script sale en rojo y muestra el puntaje
 Hecho cuando: corrida local de `scripts/ci-mutantes.sh` con `CI=true` y Postgres propio: en verde con los umbrales reales y en rojo con el subido; logs y duración en el reporte; `actionlint` sin errores; `pnpm lint` y `pnpm typecheck` en verde
 Escalamientos: si el tiempo pasa de 6 h, lo reporta (límite de GitHub)
 
