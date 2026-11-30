@@ -70,10 +70,43 @@ rules:
         - '**/packages/db/src/envoltorios.ts'
         - '**/test/**'
         - '**/tests/**'
+    # Postgres acepta comentarios (`/**/`, `-- …`) donde va un espacio, nombres entre comillas (`"set_config"`,
+    # `"app"."tienda_id"`, `"role"`) y espacios alrededor del punto: las reglas los contemplan (spec 004, A-5).
+    # Separador SQL: `(?:\s|/\*[\s\S]*?\*/|--[^\n]*(?:\n|$))`.
     pattern-either:
-      - pattern-regex: '(?i)\b(?:RE)?SET\s+(?:(?:LOCAL|SESSION)\s+)?ROLE\b'
-      - pattern-regex: '(?i)\bSET\s+LOCAL\b'
-      - pattern-regex: '(?i)\bSET\s+(?:SESSION\s+)?"?app\.'
-      - pattern-regex: '(?i)\b(?:RE)?SET\s+SESSION\s+AUTHORIZATION\b'
-      - pattern-regex: '(?i)\bset_config\s*\('
+      - pattern-regex: '(?i)\b(?:RE)?SET(?:\s|/\*[\s\S]*?\*/|--[^\n]*(?:\n|$))+(?:(?:LOCAL|SESSION)(?:\s|/\*[\s\S]*?\*/|--[^\n]*(?:\n|$))+)?"?(?:ROLE|session_authorization)"?\b'
+      - pattern-regex: '(?i)\bSET(?:\s|/\*[\s\S]*?\*/|--[^\n]*(?:\n|$))+LOCAL\b'
+      - pattern-regex: '(?i)\bSET(?:\s|/\*[\s\S]*?\*/|--[^\n]*(?:\n|$))+(?:SESSION(?:\s|/\*[\s\S]*?\*/|--[^\n]*(?:\n|$))+)?"?app"?(?:\s|/\*[\s\S]*?\*/)*\.'
+      - pattern-regex: '(?i)\b(?:RE)?SET(?:\s|/\*[\s\S]*?\*/|--[^\n]*(?:\n|$))+SESSION(?:\s|/\*[\s\S]*?\*/|--[^\n]*(?:\n|$))+AUTHORIZATION\b'
+      - pattern-regex: '(?i)(?<![\w$])"?set_config"?(?:\s|/\*[\s\S]*?\*/)*\('
+    metadata: { adr: '0019', spec: '004' }
+
+  # Spec 004 · ADR 0019 · Sin SQL armado con texto: `sql.raw` solo con un literal fijo, y `query`/`execute` nunca con
+  # una cadena concatenada o una plantilla con `${…}` (se parametriza con `sql\`…\`` o `$1`). Así no se arma
+  # `SET ROLE …` ni `set_config(…)` por partes que las reglas de texto no ven (spec 004, A-6).
+  - id: sql-sin-texto-armado
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      SQL armado con texto: `sql.raw` solo admite un literal fijo, y `query`/`execute` no reciben cadenas concatenadas
+      ni plantillas con `${…}`. Usa la plantilla `sql\`…\`` de Drizzle o parámetros `$1` (ADR 0019).
+    paths:
+      include: ['**/*.ts', '**/*.tsx', '**/*.mts', '**/*.cts', '**/*.js', '**/*.mjs', '**/*.cjs']
+      exclude:
+        - '**/test/**'
+        - '**/tests/**'
+    pattern-either:
+      - patterns:
+          - pattern: $SQL.raw($X, ...)
+          - pattern-not: $SQL.raw("...", ...)
+      # Para semgrep, `"..."` también cubre una plantilla con `${…}`: se marca aparte.
+      - pattern: $SQL.raw(`...${$E}...`, ...)
+      - pattern: $C.query($A + $B, ...)
+      - pattern: $C.execute($A + $B, ...)
+      - pattern: $C.query(`...${$E}...`, ...)
+      - pattern: $C.execute(`...${$E}...`, ...)
+      - pattern: $C.query($S.concat(...), ...)
+      - pattern: $C.execute($S.concat(...), ...)
+      - pattern: $C.query($L.join(...), ...)
+      - pattern: $C.execute($L.join(...), ...)
     metadata: { adr: '0019', spec: '004' }

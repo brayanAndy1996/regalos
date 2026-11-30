@@ -25,7 +25,8 @@ rules:
       sin FORCE el dueño de la tabla se salta las políticas (ADR 0008).
     paths:
       include: ['**/migraciones/**/*.sql']
-    pattern-regex: '(?is)ALTER\s+TABLE\s+(?:ONLY\s+)?(\S+)\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY\s*;(?!.*?ALTER\s+TABLE\s+(?:ONLY\s+)?\1\s+FORCE\s+ROW\s+LEVEL\s+SECURITY)'
+    # `IF EXISTS` y `ONLY` son opcionales en ambas sentencias (spec 004, A-9).
+    pattern-regex: '(?is)ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(\S+)\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY\s*;(?!.*?ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?\1\s+FORCE\s+ROW\s+LEVEL\s+SECURITY)'
     metadata: { adr: '0008, 0016', ca: 'CA-5' }
 
   # Spec 004 · Las políticas no se cambian en sitio ni se escriben permisivas.
@@ -47,18 +48,26 @@ rules:
       Filtra por `tienda_id = current_setting('app.tienda_id')::uuid` (ADR 0019).
     paths:
       include: ['**/migraciones/**/*.sql']
-    pattern-regex: '(?i)\b(?:USING|WITH\s+CHECK)\s*(?:\(\s*)+(?:true|''t(?:rue)?''|\d+\s*=\s*\d+)(?:\s*::\s*bool(?:ean)?)?\s*\)'
+    # Siempre verdadero: `true`, `'t'`, `'true'`, `n = n`, `NOT false`, `NOT 'f'`; también `x IS NOT NULL` como único
+    # predicado y `… OR <siempre verdadero>` dentro de la política (spec 004, A-7). Lo que no depende de la sesión lo
+    # marca además `rls-politica-sin-variable-de-sesion`.
+    pattern-either:
+      - pattern-regex: '(?i)\b(?:USING|WITH\s+CHECK)\s*(?:\(\s*)+(?:NOT\s+(?:\(\s*)*)?(?:true|false|''[tf](?:rue|alse)?''|\d+\s*=\s*\d+)(?:\s*::\s*bool(?:ean)?)?\s*\)'
+      - pattern-regex: '(?i)\b(?:USING|WITH\s+CHECK)\s*(?:\(\s*)+[\w."]+\s+IS\s+NOT\s+NULL\s*\)'
+      - pattern-regex: '(?i)\bCREATE\s+POLICY\b[^;]*?\bOR\s+(?:\(\s*)*(?:NOT\s+(?:\(\s*)*)?(?:true|false|''[tf](?:rue|alse)?''|\d+\s*=\s*\d+)\b'
     metadata: { adr: '0008, 0019', spec: '004' }
 
   - id: rls-tienda-id-obligatorio
     languages: [generic]
     severity: ERROR
     message: >-
-      `current_setting('app.tienda_id', true)` devuelve vacío o NULL sin sesión de tienda y oculta el error: usa la forma
-      de un solo argumento, que falla cuando falta la variable (CA-4, ADR 0019).
+      `current_setting(…, true)` devuelve vacío o NULL sin sesión de tienda y oculta el error: usa la forma de un solo
+      argumento, `current_setting('app.tienda_id')`, que falla cuando falta la variable (CA-4, ADR 0019).
     paths:
       include: ['**/migraciones/**/*.sql']
-    pattern-regex: '(?i)\bcurrent_setting\s*\(\s*''app\.tienda_id''[^,)]*,\s*(?!false\s*\))'
+    # Cualquier `current_setting` con segundo argumento distinto de `false`, escriba como se escriba el nombre
+    # (`E'…'`, concatenado, entre comillas o con `pg_catalog.`) (spec 004, A-8).
+    pattern-regex: '(?i)(?<![\w$])"?current_setting"?\s*\((?:[^();]|\([^();]*\))*?,\s*(?!false\s*\))'
     metadata: { adr: '0019', spec: '004' }
 
   - id: rls-sin-row-security
@@ -69,4 +78,30 @@ rules:
     paths:
       include: ['**/migraciones/**/*.sql']
     pattern-regex: '(?i)\brow_security\b'
+    metadata: { adr: '0008, 0019', spec: '004' }
+
+  # Spec 004 · ADR 0019 · Cada política depende de la variable de sesión de su rol (spec 004, A-7): la que aplica a
+  # `app_tienda` (`TO app_tienda`, `TO PUBLIC` o sin `TO`) lleva `current_setting('app.tienda_id')` en su `USING` y en
+  # su `WITH CHECK`; la de `app_plataforma`, `current_setting('app.ambito')` (o `app.tienda_id`). El resto de la
+  # verificación (que el predicado compare de verdad con `tienda_id`) es del catálogo (`pg_policies`).
+  - id: rls-politica-sin-variable-de-sesion
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Política que no depende de la sesión: si aplica a `app_tienda` (o a PUBLIC, o no tiene `TO`), su `USING` y su
+      `WITH CHECK` filtran con `current_setting('app.tienda_id')`; si aplica a `app_plataforma`, con
+      `current_setting('app.ambito')`. Sin eso, la política deja ver o escribir las filas de otras tiendas (ADR 0019).
+    paths:
+      include: ['**/migraciones/**/*.sql']
+    pattern-either:
+      # app_tienda: USING sin app.tienda_id.
+      - pattern-regex: '(?is)\bCREATE\s+POLICY\b(?=(?:(?!\b(?:USING|WITH\s+CHECK)\b)[^;])*?\bTO\b(?:(?!\b(?:USING|WITH\s+CHECK)\b)[^;])*?(?<![\w$.])"?(?:app_tienda|public)"?(?![\w$.])|(?!(?:(?!\b(?:USING|WITH\s+CHECK)\b)[^;])*?\bTO\b))(?:(?!\b(?:USING|WITH\s+CHECK)\b)[^;])*?\bUSING\s*\((?!(?:(?!\bWITH\s+CHECK\b)[^;])*?current_setting\s*\(\s*''app\.tienda_id''\s*\))'
+      # app_tienda: WITH CHECK sin app.tienda_id.
+      - pattern-regex: '(?is)\bCREATE\s+POLICY\b(?=(?:(?!\b(?:USING|WITH\s+CHECK)\b)[^;])*?\bTO\b(?:(?!\b(?:USING|WITH\s+CHECK)\b)[^;])*?(?<![\w$.])"?(?:app_tienda|public)"?(?![\w$.])|(?!(?:(?!\b(?:USING|WITH\s+CHECK)\b)[^;])*?\bTO\b))[^;]*?\bWITH\s+CHECK\s*\((?![^;]*?current_setting\s*\(\s*''app\.tienda_id''\s*\))'
+      # app_plataforma: USING sin app.ambito (ni app.tienda_id).
+      - pattern-regex: '(?is)\bCREATE\s+POLICY\b(?=(?:(?!\b(?:USING|WITH\s+CHECK)\b)[^;])*?\bTO\b(?:(?!\b(?:USING|WITH\s+CHECK)\b)[^;])*?(?<![\w$.])"?app_plataforma"?(?![\w$.]))(?:(?!\b(?:USING|WITH\s+CHECK)\b)[^;])*?\bUSING\s*\((?!(?:(?!\bWITH\s+CHECK\b)[^;])*?current_setting\s*\(\s*''app\.(?:ambito|tienda_id)''\s*\))'
+      # app_plataforma: WITH CHECK sin app.ambito (ni app.tienda_id).
+      - pattern-regex: '(?is)\bCREATE\s+POLICY\b(?=(?:(?!\b(?:USING|WITH\s+CHECK)\b)[^;])*?\bTO\b(?:(?!\b(?:USING|WITH\s+CHECK)\b)[^;])*?(?<![\w$.])"?app_plataforma"?(?![\w$.]))[^;]*?\bWITH\s+CHECK\s*\((?![^;]*?current_setting\s*\(\s*''app\.(?:ambito|tienda_id)''\s*\))'
+      # Cualquiera de las dos sin USING ni WITH CHECK.
+      - pattern-regex: '(?is)\bCREATE\s+POLICY\b(?=(?:(?!\b(?:USING|WITH\s+CHECK)\b)[^;])*?\bTO\b(?:(?!\b(?:USING|WITH\s+CHECK)\b)[^;])*?(?<![\w$.])"?(?:app_tienda|app_plataforma|public)"?(?![\w$.])|(?![^;]*?\bTO\b))(?![^;]*?\b(?:USING|WITH\s+CHECK)\b)[^;]*;'
     metadata: { adr: '0008, 0019', spec: '004' }

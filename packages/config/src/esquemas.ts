@@ -21,7 +21,7 @@ export interface ConfigWorker {
   colaUrl: string;
 }
 
-/** URLs de los cuatro usuarios de Postgres para las pruebas con base real (ADR 0019); solo desarrollo y CI. */
+/** URLs de los cuatro usuarios de Postgres para las pruebas con base real (ADR 0019); solo `desarrollo` y `prueba`. */
 export interface ConfigPruebasDb {
   entorno: Entorno;
   /** `DATABASE_URL`: `regalos_app`. */
@@ -104,6 +104,8 @@ export const esquemaApi: z.ZodType<ConfigApi, unknown> = z
   )
   .transform((v) => ({ entorno: v.ENTORNO, baseDatosUrl: v.DATABASE_URL, puerto: v.PORT }));
 
+const ENTORNOS_DE_PRUEBA: readonly Entorno[] = ['desarrollo', 'prueba'];
+
 export const esquemaPruebasDb: z.ZodType<ConfigPruebasDb, unknown> = z
   .preprocess(
     (fuente) =>
@@ -120,6 +122,16 @@ export const esquemaPruebasDb: z.ZodType<ConfigPruebasDb, unknown> = z
       DATABASE_URL_ADMIN: esquemaBaseDatosUrl,
     }),
   )
+  // Solo desarrollo y prueba: el arnés hace TRUNCATE como superusuario y aplica migraciones de prueba, así que con
+  // `ENTORNO=produccion` (o cualquier otro) la carga falla y nombra `ENTORNO` (spec 004, A-12). Va en el `transform`
+  // para que, sin URLs, el error siga nombrando primero las variables que faltan.
+  .transform((v, ctx) => {
+    if (!ENTORNOS_DE_PRUEBA.includes(v.ENTORNO)) {
+      ctx.issues.push({ code: 'custom', path: ['ENTORNO'], message: 'solo desarrollo o prueba', input: v.ENTORNO });
+      return z.NEVER;
+    }
+    return v;
+  })
   .transform((v) => ({
     entorno: v.ENTORNO,
     app: v.DATABASE_URL,
