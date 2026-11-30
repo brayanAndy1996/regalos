@@ -192,6 +192,30 @@ Cada spec es del tamaño de una conversación (3–8 tareas). Se referencian RF,
 - **Nivel A**: (2) un puerto o un respaldo expuesto filtra la base y (3) no se nota. Propuesta: ocultos y adversarial sobre la superficie expuesta; mutation solo sobre los scripts de respaldo y restauración.
 - **Ubicación**: al final, por decisión del usuario (puerta 3, 2026-11-29): se sale a producción con el MVP completo. **Apertura**.
 
+## Fábrica: specs D pendientes (sin numerar)
+
+Cambios a la fábrica que salen del paso 11; el orquestador les da número al tomarlas, intercaladas entre specs del MVP.
+
+### semgrep-sesion-en-migraciones · D
+- **Objetivo**: reglas de semgrep sobre `packages/db/migraciones/**` que prohíben `set_config`, `SET ROLE`, `RESET ROLE`, `SET SESSION AUTHORIZATION`, `SECURITY DEFINER` y la cláusula `SET` de `CREATE/ALTER FUNCTION` (`proconfig`), sin importar mayúsculas, comillas, `U&"…"`, `E'…'` ni comentarios entre palabras; los comentarios SQL no cuentan como violación (hoy `cola/0003` menciona `SET ROLE` en un comentario). Toda excepción va en una lista nombrada en la regla con su motivo, revisada por el arquitecto. Ejemplos `violacion/` con las evasiones de la fila «Reglas de texto» de `ATAQUES.md` y `correcto/`.
+- **Cubre**: H-36, H-32 (004, Riesgos conocidos (a)). **Depende de**: 004. **Barrera real**: las pruebas de catálogo de 004 (`tests/aislamiento`: políticas y funciones `SECURITY DEFINER`) y `comprobarSesion`; la regla es aviso temprano en el PR.
+- **Nivel D**: cambio de reglas de la fábrica; no toca datos ni código de producción.
+
+### hook-bash-sigue-cd · D
+- **Objetivo**: el hook de rol (`.claude/hooks/limites-rol.mjs`) sigue los `cd` de un mismo comando (`cd <ruta> && …`, `;`) al resolver destinos relativos; si el `cd` no se puede resolver (`$VAR`, `-`, `~`), sigue como hoy (lo respalda el CI «Rutas por rol»). Pruebas en `.claude/hooks/test/` con el caso reproducido y su inverso.
+- **Cubre**: falso positivo de 004 (reproducido en T21): con la carpeta inicial en `packages/db`, `cd <raíz> && cat >> docs/specs/004-…/resultados.md <<'EOF'` se resuelve como `packages/db/docs/specs/…` y se bloquea a tester, que sí puede escribir ese archivo; el mismo error da falsos negativos (`cd ..` y escribir en una carpeta ajena), que hoy solo ataja el CI. Con ruta absoluta o relativa a la raíz y sin `cd`, el hook lo permite. **Depende de**: 002.
+- **Nivel D**: cambio del hook; mitigación mientras tanto en `tester.md` (ruta absoluta, sin `cd` previo).
+
+### dev-docker-secreto-ca · D
+- **Objetivo**: `pnpm dev:docker` construye en sesiones en la nube: el compose pasa el secreto `ca` que exige el Dockerfile (o se documenta el `--secret` y el comando lo agrega solo cuando existe el bundle del proxy), sin romper el arranque en la PC del usuario sin proxy.
+- **Cubre**: H-20 (003). **Depende de**: 001. **Verificación**: desde un clon limpio, en la nube y sin la variable del proxy.
+- **Nivel D**: infraestructura de desarrollo.
+
+### next-edge-validacion-config · D
+- **Objetivo**: `instrumentation.ts` de panel y marketplace importa la validación de config solo en el runtime `nodejs` con un `import()` dinámico, para que `next build` deje de avisar «Edge Runtime: `process.stderr`» desde `packages/config/dist/web.js`.
+- **Cubre**: H-22 (003). **Depende de**: 003. **Hecho cuando**: `next build` de las dos apps sin el aviso y CA-11 de 003 sigue en verde.
+- **Nivel D**: ajuste de build sin cambio de comportamiento; se adelanta si Next convierte el aviso en error.
+
 ## Posteriores al MVP (nivel tentativo, sin numerar)
 
 - Bot de WhatsApp · **A** · (2), (3), (4) y (5).

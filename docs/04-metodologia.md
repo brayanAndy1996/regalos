@@ -326,7 +326,7 @@ Devops (Haiku) llena estos campos en `cierre.md` y agrega una fila a `METRICAS.m
 | 2 · Completo | Aislamiento entre clientes, cobertura completa, integración con base de datos, E2E web, **E2E móvil con Maestro [Regalos]**, escenarios ocultos, en jobs paralelos | Pull request, push a `main`, a mano | ≤ 30 min |
 | 2 · Mutantes | Mutation testing incremental sobre los archivos que tocó una spec A | Pull request de specs A | En paralelo |
 
-- El CI liviano corre en todo push, también de solo documentación; en ese caso solo trabaja «Rutas por rol» (≤ 1 min) y se salta el job pesado (ADR 0017). Todo commit lleva el trailer `Rol: <rol>`, uno por commit; los commits del usuario llevan `Rol: usuario` y el job los lista. Un segundo push a la misma rama cancela la corrida anterior (salvo en `main`).
+- El CI liviano corre en todo push, también de solo documentación; en ese caso solo trabaja «Rutas por rol» (≤ 1 min) y se salta el job pesado (ADR 0017). Todo commit lleva el trailer `Rol: <rol>`, uno por commit; los commits del usuario llevan `Rol: usuario` y el job los lista. `Rol:` va en el último párrafo del mensaje, junto a `Co-Authored-By:` y sin línea en blanco entre ellos: si no, git no lo lee como trailer; se comprueba con `git log -1 --format='%(trailers:key=Rol,valueonly)'` (004). Un segundo push a la misma rama cancela la corrida anterior (salvo en `main`).
 - Flujo: rama `spec/NNN-nombre` → pull request a `main` → CI completo en verde → fusión.
 
 **Definición de hecho común a todos los niveles**: criterios de aceptación con evidencia en `resultados.md`, `tasks.md` actualizado, ningún secreto en código ni logs, CI en verde y métricas llenas en `cierre.md`. Cada nivel suma lo de su fila en Niveles de riesgo.
