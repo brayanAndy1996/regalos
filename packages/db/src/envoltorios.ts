@@ -103,6 +103,175 @@ function controlaTransaccion(texto: string): boolean {
   return tras !== 'to';
 }
 
+const MENSAJE_SESION = 'el rol o el contexto de la sesión cambiaron dentro del envoltorio';
+
+interface Ficha {
+  /** `palabra` sin comillas, `ident` entre comillas (ya decodificado), `opaco` si no se puede decodificar, `otro`. */
+  tipo: 'palabra' | 'ident' | 'opaco' | 'otro';
+  valor: string;
+}
+
+const INICIO_PALABRA = /[A-Za-z_\u0080-￿]/;
+const RESTO_PALABRA = /[\w$\u0080-￿]/;
+const ETIQUETA_DOLAR = /^\$(?:[A-Za-z_\u0080-￿][\w\u0080-￿]*)?\$/;
+const ESCAPE_UNICODE = /\\(?:(\\)|\+([0-9a-fA-F]{6})|([0-9a-fA-F]{4}))/g;
+
+/** Posición tras los espacios y comentarios que Postgres salta desde `i` (los de bloque se anidan). */
+function saltarBlancos(t: string, desde: number): number {
+  let i = desde;
+  while (i < t.length) {
+    if (/\s/.test(t[i] ?? '')) {
+      i += 1;
+    } else if (t.startsWith('--', i)) {
+      const fin = t.slice(i).search(/[\n\r]/);
+      i = fin < 0 ? t.length : i + fin;
+    } else if (t.startsWith('/*', i)) {
+      let nivel = 0;
+      do {
+        if (t.startsWith('/*', i)) {
+          nivel += 1;
+          i += 2;
+        } else if (t.startsWith('*/', i)) {
+          nivel -= 1;
+          i += 2;
+        } else {
+          i += 1;
+        }
+      } while (nivel > 0 && i < t.length);
+    } else {
+      return i;
+    }
+  }
+  return t.length;
+}
+
+/** Fin (exclusivo) de la cadena `'…'` que empieza en `i`; con `escapes` (`E'…'`) la barra invertida escapa. */
+function finDeCadena(t: string, i: number, escapes: boolean): number {
+  let j = i + 1;
+  while (j < t.length) {
+    if (escapes && t[j] === '\\') j += 2;
+    else if (t[j] !== "'") j += 1;
+    else if (t[j + 1] === "'") j += 2;
+    else return j + 1;
+  }
+  return t.length;
+}
+
+/** Decodifica un identificador entre comillas (`""` es una comilla); con `unicode` (`U&"…"`) también `\XXXX` y `\+XXXXXX`. */
+function leerEntreComillas(t: string, i: number, unicode: boolean): { ficha: Ficha; fin: number } {
+  let j = i + 1;
+  let nombre = '';
+  while (j < t.length && !(t[j] === '"' && t[j + 1] !== '"')) {
+    const largo = t[j] === '"' ? 2 : 1;
+    nombre += t.slice(j, j + largo);
+    j += largo;
+  }
+  const fin = Math.min(j + 1, t.length);
+  // Con `UESCAPE` el carácter de escape lo elige el SQL: no se decodifica, se rechaza.
+  const otroEscape = unicode && /^uescape\b/i.test(t.slice(saltarBlancos(t, fin)));
+  if (otroEscape) return { ficha: { tipo: 'opaco', valor: '' }, fin };
+  const crudo = nombre.replaceAll('""', '"');
+  const valor = unicode
+    ? crudo.replace(ESCAPE_UNICODE, (todo, barra: string | undefined, largo: string | undefined, corto: string | undefined) => {
+        if (barra) return '\\';
+        const codigo = Number.parseInt(largo ?? corto ?? '', 16);
+        return codigo <= 0x10ffff ? String.fromCodePoint(codigo) : todo;
+      })
+    : crudo;
+  return { ficha: { tipo: 'ident', valor }, fin };
+}
+
+/**
+ * Divide el SQL que llega a Postgres en fichas: sin comentarios ni espacios; identificadores entre comillas y
+ * `U&"…"` decodificados; cadenas `'…'` como una sola ficha; el contenido de `$etiqueta$…$etiqueta$` se analiza
+ * también (como sentencias propias); `;` separa sentencias.
+ */
+function fichar(t: string, salida: Ficha[] = []): Ficha[] {
+  let i = saltarBlancos(t, 0);
+  while (i < t.length) {
+    const c = t[i] ?? '';
+    if (c === ';') {
+      salida.push({ tipo: 'otro', valor: ';' });
+      i += 1;
+    } else if (c === "'") {
+      i = finDeCadena(t, i, false);
+      salida.push({ tipo: 'otro', valor: "'" });
+    } else if (c === '"') {
+      const { ficha, fin } = leerEntreComillas(t, i, false);
+      salida.push(ficha);
+      i = fin;
+    } else if (c === '$' && ETIQUETA_DOLAR.test(t.slice(i))) {
+      const etiqueta = ETIQUETA_DOLAR.exec(t.slice(i))?.[0] ?? '$$';
+      const cierre = t.indexOf(etiqueta, i + etiqueta.length);
+      const fin = cierre < 0 ? t.length : cierre;
+      salida.push({ tipo: 'otro', valor: ';' });
+      fichar(t.slice(i + etiqueta.length, fin), salida);
+      salida.push({ tipo: 'otro', valor: ';' });
+      i = cierre < 0 ? t.length : cierre + etiqueta.length;
+    } else if (INICIO_PALABRA.test(c)) {
+      let fin = i + 1;
+      while (fin < t.length && RESTO_PALABRA.test(t[fin] ?? '')) fin += 1;
+      const palabra = t.slice(i, fin);
+      if (/^u$/i.test(palabra) && t[fin] === '&' && t[fin + 1] === '"') {
+        const { ficha, fin: despues } = leerEntreComillas(t, fin + 1, true);
+        salida.push(ficha);
+        i = despues;
+      } else if (/^e$/i.test(palabra) && t[fin] === "'") {
+        i = finDeCadena(t, fin, true);
+        salida.push({ tipo: 'otro', valor: "'" });
+      } else {
+        salida.push({ tipo: 'palabra', valor: palabra });
+        i = fin;
+      }
+    } else {
+      salida.push({ tipo: 'otro', valor: c });
+      i += 1;
+    }
+    i = saltarBlancos(t, i);
+  }
+  return salida;
+}
+
+const SENTENCIAS_VEDADAS = new Set(['reset', 'discard', 'do', 'execute']);
+/** Parámetros que cambian cómo se lee el SQL o la seguridad de la fila. */
+const PARAMETROS_VEDADOS = new Set(['role', 'authorization', 'standard_conforming_strings', 'row_security']);
+
+const esNombre = (f: Ficha | undefined): f is Ficha => f !== undefined && (f.tipo === 'palabra' || f.tipo === 'ident');
+const minuscula = (f: Ficha | undefined): string => (esNombre(f) ? f.valor.toLowerCase() : '');
+
+/** `SET` que cambia el rol, la autorización de sesión, un parámetro propio (`app.…`) o el análisis del SQL. */
+function setVedado(sentencia: Ficha[]): boolean {
+  const resto = sentencia.slice(1);
+  const modificador = ['session', 'local'].includes(minuscula(resto[0])) && resto[0]?.tipo === 'palabra' ? 1 : 0;
+  const nombre = minuscula(resto[modificador]);
+  const propio = resto[modificador]?.valor.includes('.') === true || resto[modificador + 1]?.valor === '.';
+  return (
+    PARAMETROS_VEDADOS.has(nombre) || propio || (nombre === 'session' && minuscula(resto[modificador + 1]) === 'authorization')
+  );
+}
+
+/**
+ * `true` si el SQL final (no el código fuente) cambia la sesión que fijó el envoltorio: `set_config` con cualquier
+ * grafía de identificador (mayúsculas, comillas, `U&"…"`, esquema), `SET ROLE`, `SET SESSION AUTHORIZATION`,
+ * `RESET`, `DISCARD`, `DO`, `EXECUTE`, o `SET` de un parámetro propio o que cambia el análisis del SQL.
+ */
+function cambiaLaSesion(texto: string): boolean {
+  const fichas = fichar(texto);
+  if (fichas.some((f) => f.tipo === 'opaco' || minuscula(f) === 'set_config')) return true;
+  let sentencia: Ficha[] = [];
+  for (const f of [...fichas, { tipo: 'otro', valor: ';' } as const]) {
+    if (f.valor !== ';' || f.tipo !== 'otro') {
+      sentencia.push(f);
+      continue;
+    }
+    const [primera] = sentencia;
+    const inicio = primera?.tipo === 'palabra' ? primera.valor.toLowerCase() : '';
+    if (SENTENCIAS_VEDADAS.has(inicio) || (inicio === 'set' && setVedado(sentencia))) return true;
+    sentencia = [];
+  }
+  return false;
+}
+
 /**
  * Cliente que Drizzle ve en lugar de la conexión del pool. Primero solo el `begin` de Drizzle; mientras corre la
  * función, toda sentencia que no controle la transacción, de a una (protocolo extendido); después solo el `commit`
@@ -117,6 +286,7 @@ class ClienteProtegido {
   readonly #estado: () => Estado;
   #nombradas = false;
   #alterado = false;
+  #sesion = false;
 
   constructor(cliente: pg.PoolClient, estado: () => Estado) {
     this.#cliente = cliente;
@@ -133,6 +303,11 @@ class ClienteProtegido {
     return this.#alterado;
   }
 
+  /** `true` si la función intentó cambiar la sesión (rol, tienda, ámbito) con SQL; la sentencia no llegó a Postgres. */
+  get sesionAlterada(): boolean {
+    return this.#sesion;
+  }
+
   query(config: unknown, valores?: unknown): Promise<unknown> {
     const estado = this.#estado();
     const texto = typeof config === 'string' ? config : (config as { text?: unknown } | null)?.text;
@@ -146,6 +321,12 @@ class ClienteProtegido {
   async #deLaFuncion(config: unknown, texto: unknown, valores: unknown): Promise<unknown> {
     // Solo texto o un objeto de consulta simple (no cursores ni flujos, que pg envía por su cuenta).
     const objeto = typeof config === 'string' ? { text: config } : (config as Record<string, unknown> | null);
+    if (typeof texto === 'string' && cambiaLaSesion(texto)) {
+      // El error que sube no lleva el SQL ni sus valores: `envolver` lo reemplaza por uno propio (Drizzle lo envuelve).
+      this.#alterado = true;
+      this.#sesion = true;
+      throw new ContextoAlterado(MENSAJE_SESION);
+    }
     if (typeof texto !== 'string' || objeto === null || typeof objeto.submit === 'function' || controlaTransaccion(texto)) {
       this.#alterado = true;
       throw new ContextoAlterado('la función intentó controlar la transacción del envoltorio');
@@ -183,7 +364,7 @@ async function leerSesion(cliente: pg.PoolClient): Promise<Sesion | undefined> {
 async function comprobarSesion(cliente: pg.PoolClient, rol: Rol, ambito: Ambito, tienda: string, inicio: string): Promise<void> {
   const s = await leerSesion(cliente);
   if (!s || s.rol !== rol || s.tienda !== tienda || s.ambito !== ambito || s.inicio !== inicio) {
-    throw new ContextoAlterado('el rol o el contexto de la sesión cambiaron dentro del envoltorio');
+    throw new ContextoAlterado(MENSAJE_SESION);
   }
 }
 
@@ -222,13 +403,15 @@ async function envolver<T>(rol: Rol, ambito: Ambito, tienda: string, fn: (tx: Tx
         estado = 'abierto';
         const valor = await fn(tx);
         estado = 'comprobando';
+        if (protegido.sesionAlterada) throw new ContextoAlterado(MENSAJE_SESION);
         if (protegido.alterado) throw new ContextoAlterado('la función intentó controlar la transacción del envoltorio');
         await comprobarSesion(cliente, rol, ambito, tienda, inicio);
         estado = 'confirmar';
         return valor;
       } catch (e) {
         estado = 'revertir';
-        throw e;
+        // Sea cual sea el error que dejó la función (Drizzle envuelve el SQL y sus valores), sale el propio, sin datos.
+        throw protegido.sesionAlterada ? new ContextoAlterado(MENSAJE_SESION) : e;
       }
     });
     estado = 'cerrado';
