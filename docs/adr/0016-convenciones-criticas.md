@@ -2,6 +2,7 @@
 
 - Estado: **aceptado** (puerta humana 2, 2026-11-29)
 - Fecha: 2026-11-29 · Paso: 0.3
+- Enmienda 2026-11-29 (spec 003, ADR 0018): el logger pasa de «censura por nombre» a «lista de campos permitidos».
 
 ## Contexto
 
@@ -39,7 +40,7 @@ La metodología pide fijar aquí las convenciones críticas, porque el paso 0.4 
 **Secretos y datos personales**
 
 - `packages/config` es el único que lee variables de entorno; las valida con zod y la app no arranca si falta alguna.
-- Logger único (pino) con campos censurados: contraseñas, tokens, cookies, celular, dirección, dedicatoria.
+- Logger único (pino) con **lista cerrada de campos permitidos**: cada campo tiene su validación y lo demás se descarta y se cuenta; los errores se registran solo con tipo y código (enmienda del 2026-11-29, ADR 0018).
 - Nada secreto en variables `NEXT_PUBLIC_*`.
 
 **Envoltorios únicos**

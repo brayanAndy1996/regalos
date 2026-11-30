@@ -1,5 +1,5 @@
 # 002 · Cierre
-Fusión: PR #2 (https://github.com/brayanAndy1996/regalos/pull/2), pendiente de fusión por el usuario
+Fusión: PR #2 (https://github.com/brayanAndy1996/regalos/pull/2), 2026-11-29, commit a6d055f. La rama `prueba/002-fuera-de-rol` ya se borró
 Pendiente del usuario: borrar la rama remota `prueba/002-fuera-de-rol` (la sesión recibió 403 de permisos).
 Decisiones:
 - 2026-11-29: el rol de un commit va en un trailer obligatorio `Rol: <rol>`, uno por commit.

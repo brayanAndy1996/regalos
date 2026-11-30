@@ -192,7 +192,7 @@ Cada funcionalidad vive en `docs/specs/NNN-nombre/`.
 | 7 · Corregir hallazgos | quien implementó | Corrige; 2.ª ronda solo si hubo hallazgos medios o altos | A |
 | 8 · Verificar | tester | Cada criterio con evidencia; corre los escenarios ocultos | Todos |
 | 9 · Revisión final | arquitecto | Revisión completa del cambio | A |
-| 10 · Cerrar | devops | PR, CI completo en verde, `cierre.md` con métricas, fusión | Todos |
+| 10 · Cerrar | devops | PR, CI completo en verde, `cierre.md` con métricas, fusión (con el CI liviano de la rama en verde, el orquestador abre el PR sin pedir permiso, decisión del usuario del 2026-11-29; la fusión a `main` se confirma con el usuario cada vez, salvo que él indique lo contrario) | Todos |
 | 11 · Ajustar la fábrica | arquitecto | Cada hallazgo medio o alto deja un cambio en la fábrica | Si hubo hallazgos |
 
 **Reglas del orquestador**

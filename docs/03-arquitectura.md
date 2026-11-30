@@ -229,7 +229,7 @@ Capturas de Yape (datos personales): entran por la API, se vuelven a codificar (
 
 ### 3. Convenciones críticas y su mecanismo
 
-Entrada del paso 0.4. Detalle de representación en el ADR 0016.
+Entrada del paso 0.4. Detalle de representación en el ADR 0016; config y log, en el ADR 0018.
 
 | Convención | Regla | Mecanismo automático | Dónde falla |
 | --- | --- | --- | --- |
@@ -245,8 +245,9 @@ Entrada del paso 0.4. Detalle de representación en el ADR 0016.
 | | Toda tabla nueva queda protegida | Prueba que lee el catálogo de Postgres: RLS forzada o lista de globales | CI 2 |
 | | Recurso ajeno = 404 | `tests/aislamiento` generadas desde el contrato (CO-09) | CI 2 |
 | **Secretos** | Nada secreto en el repositorio | gitleaks en pre-commit y CI | CI 1 |
-| | Variables de entorno solo en `packages/config` | ESLint prohíbe `process.env` fuera; zod valida al arrancar | CI 1 y arranque |
-| | Sin secretos ni datos personales en logs | ESLint `no-console`; logger único con campos censurados y prueba que lo verifica | CI 1 |
+| | Variables de entorno solo en `packages/config` | ESLint prohíbe `process.env` fuera; zod valida al arrancar api, worker, migraciones y `next start` (`instrumentation.ts`); si falla, una línea `config.invalida` con solo nombres y salida 1 (ADR 0018) | CI 1 y arranque |
+| | Los clientes web no ven config de servidor | ESLint prohíbe a `apps/panel` y `apps/marketplace` importar `@regalos/config`; solo `@regalos/config/web` (sin pino ni variables de servidor) | CI 1 |
+| | Sin secretos ni datos personales en logs | ESLint `no-console`; logger único con lista cerrada de campos permitidos y errores solo con tipo y código (ADR 0018), con pruebas, ocultos y mutantes que lo verifican | CI 1 |
 | **Zona horaria** | Se guarda en UTC | semgrep en migraciones: prohíbe `timestamp` sin zona | CI 1 |
 | | La hora actual llega por `Reloj` | ESLint prohíbe `new Date()` y `Date.now()` fuera del adaptador del reloj | CI 1 |
 | | Se evalúa en America/Lima en un solo módulo | ESLint prohíbe métodos de hora local de `Date` fuera de `dominio/tiempo`; las pruebas de dominio corren con `TZ=UTC` y `TZ=Asia/Tokyo` | CI 1 |
@@ -277,7 +278,7 @@ Es la propuesta aprobada, con un agregado: `packages/aplicacion` (ver 2.1).
 | `packages/db` | Esquema Drizzle, `migraciones/*.sql`, envoltorios, roles, `colas` | Backend |
 | `packages/integraciones` | Puertos, simuladores y adaptadores reales: archivos, Meta, reloj, Web Push | Backend |
 | `packages/ui` | Componentes web compartidos (Tailwind + shadcn/ui) | Frontend |
-| `packages/config` | `tsconfig`, ESLint con reglas propias, semgrep, validación de variables de entorno | Devops (revisa el arquitecto) |
+| `packages/config` | `tsconfig`, ESLint con reglas propias, semgrep, validación de variables de entorno, logger y su subruta `web` para los clientes (ADR 0018) | Devops (revisa el arquitecto) |
 | `**/*.test.ts` junto al código | Pruebas unitarias y de integración | Tester |
 | `**/*.adv.test.ts` | Pruebas adversariales | Adversario |
 | `tests/e2e` | Playwright | Tester |
@@ -291,7 +292,7 @@ Es la propuesta aprobada, con un agregado: `packages/aplicacion` (ver 2.1).
 **Dependencias permitidas** (una sola dirección; lo comprueba el lint)
 
 ```text
-apps/panel, apps/marketplace  →  contracts, ui
+apps/panel, apps/marketplace  →  contracts, ui, config/web (solo la subruta)
 apps/repartidor               →  contracts
 apps/api, apps/worker         →  aplicacion, contracts, config
 aplicacion                    →  dominio, db, integraciones, contracts

@@ -1,13 +1,15 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { crearClienteApi } from "@regalos/contracts";
+import { cargarConfigWeb } from "@regalos/config/web";
 
 async function EstadoSistema() {
   // Se renderiza en cada petición, no en el build.
   await connection();
+  const { apiUrlInterna } = cargarConfigWeb();
   let enLinea = false;
   try {
-    const api = crearClienteApi(process.env.API_URL_INTERNA ?? "http://localhost:3000/api");
+    const api = crearClienteApi(apiUrlInterna);
     const salud = await api.salud();
     enLinea = salud.estado === "ok" && salud.base === "ok";
   } catch {

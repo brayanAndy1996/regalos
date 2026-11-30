@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
+import { cargarConfigWeb } from "@regalos/config/web";
 
-const apiInterna = process.env.API_URL_INTERNA ?? "http://localhost:3000/api";
+const apiInterna = cargarConfigWeb().apiUrlInterna;
 
 const nextConfig: NextConfig = {
   output: "standalone",

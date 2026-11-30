@@ -44,6 +44,11 @@ export default tseslint.config(
               regex: '^@regalos/(db|aplicacion|dominio|integraciones)(/|$)',
               message: 'Los clientes no importan db, aplicacion, dominio ni integraciones: usan el cliente tipado del contrato.',
             },
+            {
+              // P6: la raíz trae pino y las variables de servidor; los clientes usan solo la subruta /web.
+              regex: '^@regalos/config(/(?!web$).*)?$',
+              message: 'Los clientes importan solo @regalos/config/web: la raíz trae pino y las variables de servidor.',
+            },
           ],
         },
       ],
