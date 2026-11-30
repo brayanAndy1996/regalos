@@ -26,9 +26,11 @@
 | T11 | backend | Opus · high | T6, T10b | — | — | — | hecha |
 | T11b | devops | Haiku · medium | T11 | — | — | T11c | hecha |
 | T11c | tester | Opus · high | T11 | — | — | T11b | hecha |
-| T12 | backend | Opus · high | T7, T8, T11b, T11c | — | — | T13 | pendiente |
-| T13 | devops | Sonnet · medium | T8 | — | — | T12 | pendiente |
-| T14 | devops | Sonnet · medium | T4, T12, T13 | — | — | — | pendiente |
+| T12 | backend | Opus · high | T7, T8, T11b, T11c | — | — | T13 | hecha |
+| T13 | devops | Sonnet · medium | T8 | — | — | T12 | hecha |
+| T12b | tester | Opus · high | T12 | — | — | T12c | pendiente |
+| T12c | devops | Haiku · medium | T12 | — | — | T12b | pendiente |
+| T14 | devops | Sonnet · medium | T4, T12b, T12c, T13 | — | — | — | pendiente |
 | T15 | adversario | Opus · high | T14 | — | sí | — | pendiente |
 | T16 | backend / devops | según el archivo | T15 | — | — | — | pendiente |
 | T17 | adversario | Opus · high | T16 | — | sí | — | pendiente |
@@ -144,6 +146,18 @@ Escalamientos: si sigue inestable, propone otra forma de comprobar «no calcula 
 Contexto: `plan.md` (Contratos; Decisiones: acceso declarado, `Origin`, cookie, intentos); `apps/api/src/**`; `packages/aplicacion/src/acceso/index.ts`; `packages/config/src/esquemas.ts` (`esquemaApi`)
 Hacer: en `apps/api/src/acceso`: guard global (meta del contrato, arranque que falla sin meta, `ContextoTienda` o `ContextoPlataforma` según el rol), `Origin`, cookie, `trust proxy` con `proxyConfiable`, filtro de errores sin eco; controladores de las 14 rutas
 Hecho cuando: pruebas de T7 y T8 (salvo lint y config) en verde y la E2E de cookie en verde con `pnpm dev:docker`; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: —
+
+### T12b · Pruebas al día con el guard y el arranque (tester)
+Contexto: `apps/api/test/matriz-roles.pg.test.ts` (L108-113, L147-155); `apps/api/test/arranque.test.ts` (L55 y los casos CA-3, CA-8 y CA-9) y `apps/api/test/fixtures/modulo-que-lanza.mjs` (spec 003); `apps/api/src/acceso/` (solo para entender la meta); `plan.md` (Decisiones: acceso declarado)
+Hacer: (1) `matriz-roles`: el `preparar` de `usuarios.reactivar` suspende a BETO, que es el actor del caso «vendedor»: su sesión muere y da 401, no 403; usar otro usuario como objetivo para que el caso pruebe el 403; (2) `arranque.test.ts`: `PANEL_URL` ya es obligatoria en producción (L55 espera `['DATABASE_URL']`: poner las variables que faltan en la fixture o ajustar la lista según el orden alfabético de CA-2 de 003), y `PruebaController` de la fixture declara su acceso con la meta (lo no declarado se niega) o usa una ruta del contrato, sin debilitar lo que protege la 003
+Hecho cuando: `test:pg` de `apps/api` 203 de 203 y las pruebas de arranque de la 003 en verde; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si una prueba protege algo que el guard realmente rompe, lo reporta y no la cambia
+
+### T12c · Ignorar los resultados de Playwright (devops)
+Contexto: `.gitignore`; `tests/e2e/playwright.config.ts`; `packages/config/eslint-base.mjs`
+Hacer: ignorar `tests/e2e/test-results/` y `tests/e2e/playwright-report/` en git y en ESLint, sin tocar reglas
+Hecho cuando: con una carpeta `test-results` de ejemplo, `git status` no la lista y `pnpm lint` no la mira; `pnpm lint` y `pnpm typecheck` en verde
 Escalamientos: —
 
 ### T13 · Lint de `enAcceso` (devops)
