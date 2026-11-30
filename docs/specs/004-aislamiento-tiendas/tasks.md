@@ -17,10 +17,10 @@
 | T6 | tester | Opus · high | T3, T4 | sí | — | T5, T7, T8 | pendiente |
 | T7 | tester | Opus · high | T3 | sí | — | T5, T6, T8 | pendiente |
 | T8 | tester | Opus · high | T3, T4 | — | — | T5, T6, T7 | pendiente |
-| T9 | devops | Opus · high | T7 | — | — | T10 | pendiente |
-| T10 | backend | Opus · high | T5, T6 | — | — | T9 | pendiente |
-| T11 | backend | Sonnet · medium | T10 | — | — | — | pendiente |
-| T12 | devops | Sonnet · medium | T9, T11 | — | — | — | pendiente |
+| T9 | devops | Opus · high | T7 | — | — | T10 | hecha |
+| T10 | backend | Opus · high | T5, T6 | — | — | T9 | hecha |
+| T11 | backend | Sonnet · medium | T10 | — | — | — | hecha |
+| T12 | devops | Sonnet · medium | T9, T11 | — | — | — | hecha |
 | T13 | adversario | Opus · high | T12 | — | sí | — | pendiente |
 | T14 | backend / devops | según el archivo | T13 | — | — | — | pendiente |
 | T15 | adversario | Opus · high | T14 | — | sí | — | condicional |
