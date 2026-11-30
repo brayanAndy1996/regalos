@@ -1,8 +1,12 @@
 # Entorno de desarrollo completo. Uso: pnpm dev:docker (desde la raíz). No requiere archivo .env.
 name: regalos
 
-x-bd: &bd
-  DATABASE_URL: postgres://${POSTGRES_USER:-regalos}:${POSTGRES_PASSWORD:-regalos_dev}@postgres:5432/${POSTGRES_DB:-regalos}
+# Una URL por servicio (ADR 0019): la API y el worker entran como regalos_app, las migraciones como
+# regalos_migrador y pg-boss como regalos_cola. Los usuarios los crea infra/postgres/usuarios.sh.
+x-urls:
+  app: &url-app postgres://regalos_app:${REGALOS_CLAVE_APP:-regalos_app_dev}@postgres:5432/${POSTGRES_DB:-regalos}
+  migrador: &url-migrador postgres://regalos_migrador:${REGALOS_CLAVE_MIGRADOR:-regalos_migrador_dev}@postgres:5432/${POSTGRES_DB:-regalos}
+  cola: &url-cola postgres://regalos_cola:${REGALOS_CLAVE_COLA:-regalos_cola_dev}@postgres:5432/${POSTGRES_DB:-regalos}
 
 services:
   postgres:
@@ -11,10 +15,15 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-regalos}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-regalos_dev}
       POSTGRES_DB: ${POSTGRES_DB:-regalos}
+      REGALOS_CLAVE_APP: ${REGALOS_CLAVE_APP:-regalos_app_dev}
+      REGALOS_CLAVE_MIGRADOR: ${REGALOS_CLAVE_MIGRADOR:-regalos_migrador_dev}
+      REGALOS_CLAVE_COLA: ${REGALOS_CLAVE_COLA:-regalos_cola_dev}
     ports:
       - "${POSTGRES_PUERTO:-5432}:5432"
     volumes:
       - postgres_datos:/var/lib/postgresql
+      # Solo corre al crear el volumen: los volúmenes anteriores a la 004 se recrean con pnpm dev:docker:limpiar.
+      - ./postgres/usuarios.sh:/docker-entrypoint-initdb.d/10-usuarios.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 3s
@@ -29,7 +38,9 @@ services:
       args: { APP: db }
     working_dir: /app/packages/db
     command: ["node", "dist/migrar.js"]
-    environment: *bd
+    environment:
+      DATABASE_URL: *url-migrador
+      DATABASE_URL_COLA: *url-cola
     depends_on:
       postgres: { condition: service_healthy }
     restart: "no"
@@ -41,7 +52,7 @@ services:
       target: servicio
       args: { APP: api }
     environment:
-      <<: *bd
+      DATABASE_URL: *url-app
       PORT: "3000"
     ports:
       - "${API_PUERTO:-3000}:3000"
@@ -59,7 +70,9 @@ services:
       dockerfile: Dockerfile
       target: servicio
       args: { APP: worker }
-    environment: *bd
+    environment:
+      DATABASE_URL: *url-app
+      DATABASE_URL_COLA: *url-cola
     depends_on:
       migrador: { condition: service_completed_successfully }
 

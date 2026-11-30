@@ -21,6 +21,13 @@ permissions:
 env:
   CI: "true"
   TURBO_TELEMETRY_DISABLED: "1"
+  # Postgres de los jobs de pruebas (solo CI, base desechable). Los usuarios los crea infra/postgres/usuarios.sh.
+  PG_BASE: regalos
+  PG_ADMIN: regalos
+  PG_CLAVE_ADMIN: regalos_ci_admin
+  REGALOS_CLAVE_APP: regalos_ci_app
+  REGALOS_CLAVE_MIGRADOR: regalos_ci_migrador
+  REGALOS_CLAVE_COLA: regalos_ci_cola
 
 jobs:
   cambios:
@@ -90,6 +97,12 @@ jobs:
           echo "$r"
           echo "$r" | grep -q '"estado":"ok"' && echo "$r" | grep -q '"base":"ok"'
 
+      - name: Comprobar los usuarios de Postgres (ADR 0019)
+        run: |
+          usuarios=$(docker compose -f infra/compose.dev.yml exec -T postgres psql -U regalos -d regalos -Atc "select rolname from pg_roles where rolname in ('regalos_app','regalos_migrador','regalos_cola') order by 1")
+          echo "$usuarios"
+          [ "$(echo "$usuarios" | wc -l)" = "3" ]
+
       - name: Mostrar logs si falló
         if: failure()
         run: docker compose -f infra/compose.dev.yml logs --no-color --tail=200
@@ -104,6 +117,20 @@ jobs:
     if: needs.cambios.outputs.codigo == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: ${{ env.PG_ADMIN }}
+          POSTGRES_PASSWORD: ${{ env.PG_CLAVE_ADMIN }}
+          POSTGRES_DB: ${{ env.PG_BASE }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U regalos -d regalos"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -113,27 +140,64 @@ jobs:
           cache: pnpm
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
-      # Por ahora no hay pruebas: tests/aislamiento y tests/e2e usan --passWithNoTests.
-      # Las specs de nivel A los llenarán (aislamiento entre clientes, E2E web y escenarios ocultos).
-      - name: Pruebas de aislamiento y E2E
+      - name: Compilar lo que usan las pruebas
+        run: pnpm --filter @regalos/db... --filter @regalos/tests-aislamiento... build
+      - name: Usuarios y migraciones de Postgres
+        uses: ./.github/actions/preparar-postgres
+      # Sin base: pruebas de siempre. tests/e2e aún no tiene pruebas (--passWithNoTests).
+      - name: Pruebas de aislamiento y E2E (sin base)
         run: pnpm --filter @regalos/tests-aislamiento --filter @regalos/tests-e2e run test
+      # Con Postgres 18 real: envoltorios de packages/db y tests/aislamiento (escenarios ocultos incluidos).
+      - name: Pruebas contra Postgres real (test:pg)
+        run: pnpm test:pg
 
   mutantes:
-    name: Mutation testing incremental (specs A)
+    name: Cobertura y mutation testing (specs A)
     needs: cambios
     if: needs.cambios.outputs.codigo == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: ${{ env.PG_ADMIN }}
+          POSTGRES_PASSWORD: ${{ env.PG_CLAVE_ADMIN }}
+          POSTGRES_DB: ${{ env.PG_BASE }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U regalos -d regalos"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
     steps:
       - uses: actions/checkout@v4
-      # Placeholder: Stryker aún no está instalado. Cuando exista stryker.config.*, reemplazar el
-      # paso por la ejecución incremental sobre los archivos que tocó la spec A (PR de specs A).
-      - name: Verificar configuración de mutantes
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+      - name: Compilar lo que usan las pruebas
+        run: pnpm --filter @regalos/db... --filter @regalos/config... build
+      - name: Usuarios y migraciones de Postgres
+        uses: ./.github/actions/preparar-postgres
+      # Cobertura (líneas y ramas >= 90 por archivo) y Stryker (break 80) en cada paquete con stryker.config.mjs.
+      # Falla si no hay ninguna configuración, si un paquete queda bajo el umbral o si Stryker no calcula puntaje.
+      - name: Cobertura y mutantes
         run: |
-          if ls stryker.config.* packages/*/stryker.config.* >/dev/null 2>&1; then
-            echo "::error::Hay configuración de Stryker: implementar aquí la ejecución incremental."; exit 1
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            base="${{ github.event.before }}"
+          else
+            base=""
           fi
-          echo "Mutation testing omitido: Stryker aún no está configurado (se activará con la primera spec A)."
+          scripts/ci-mutantes.sh "$base"
 
   verificacion-final:
     name: Verificación final
