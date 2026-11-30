@@ -2,7 +2,7 @@
 // sesión dentro del envoltorio (global y de tienda), éxito, error, `tx` que escapa, conexión contaminada y
 // `ContextoAlterado` por rol, tienda y ámbito antes del COMMIT. Datos inventados (Ley 29733): T1, T2 del arnés.
 // Sin servidor en `desarrollo` queda omitida (no en verde); en otro entorno falla (arnés, hayBase).
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   ErrorContexto,
@@ -19,7 +19,7 @@ import {
   type Tx,
 } from '../src/index.js';
 import { T1, T2, hayBase } from './arnes/index.js';
-import { CLAVE_INTENTOS, TIENDA_NULA, comoAdmin, contar, ejecutarComoAdmin, usarBaseAcceso } from './acceso-ayuda.js';
+import { AHORA, CELULAR_LIBRE, CLAVE_INTENTOS, TIENDA_NULA, comoAdmin, contar, ejecutarComoAdmin, usarBaseAcceso } from './acceso-ayuda.js';
 import { MENSAJE_SESION_ALTERADA, esSesionAlterada, estado, fallo, hayEnCadena, usarBase } from './ayuda.js';
 
 const conBase = await hayBase();
@@ -41,14 +41,27 @@ const BORRAR_FUNCIONES = FUNCIONES.map((f) => `DROP FUNCTION IF EXISTS public.${
 interface Caso {
   nombre: string;
   correr: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>;
+  /** Lo que este alcance sí puede escribir (ADR 0020): el global, un intento; el de tienda, un vendedor de su tienda. */
+  escribir: SQL;
+  /** Tabla donde cae `escribir`, para comprobar que no se confirmó. */
+  tabla: 'intentos_ingreso' | 'usuarios';
   /** Cada alteración: qué función llamar y con qué valor (distinto de lo que fijó el envoltorio). */
   alteraciones: [string, Funcion, string][];
 }
+
+const INSERTAR_INTENTO = sql`INSERT INTO public.intentos_ingreso (clave, fallos, ventana_desde)
+                             VALUES (decode(${CLAVE_INTENTOS}, 'hex'), 1, '2026-03-02T15:00:00Z'::timestamptz)`;
+
+/** Con alcance de tienda `app_acceso` no toca `intentos_ingreso` (42501): lo suyo es el vendedor de su tienda. */
+const INSERTAR_VENDEDOR_DE_T1 = sql`INSERT INTO public.usuarios (tienda_id, rol, nombre, celular, creado_en, actualizado_en)
+                                    VALUES (${T1.id}, 'vendedor', 'Gus Inventado', ${CELULAR_LIBRE}, ${AHORA.toISOString()}::timestamptz, ${AHORA.toISOString()}::timestamptz)`;
 
 const CASOS: Caso[] = [
   {
     nombre: 'enAcceso(global)',
     correr: (fn) => enAcceso(global(), fn),
+    escribir: INSERTAR_INTENTO,
+    tabla: 'intentos_ingreso',
     alteraciones: [
       ['rol → app_plataforma', 't5_cambia_rol', 'app_plataforma'],
       ['rol → app_tienda', 't5_cambia_rol', 'app_tienda'],
@@ -64,6 +77,8 @@ const CASOS: Caso[] = [
   {
     nombre: 'enAcceso(tienda T1)',
     correr: (fn) => enAcceso(deTienda(T1.id), fn),
+    escribir: INSERTAR_VENDEDOR_DE_T1,
+    tabla: 'usuarios',
     alteraciones: [
       ['rol → app_plataforma', 't5_cambia_rol', 'app_plataforma'],
       ['rol → none (vuelve a regalos_app)', 't5_cambia_rol', 'none'],
@@ -83,9 +98,6 @@ async function backendVivo(pid: number): Promise<boolean> {
     return (rows[0]?.n ?? 0) > 0;
   });
 }
-
-const INSERTAR_INTENTO = sql`INSERT INTO public.intentos_ingreso (clave, fallos, ventana_desde)
-                             VALUES (decode(${CLAVE_INTENTOS}, 'hex'), 1, '2026-03-02T15:00:00Z'::timestamptz)`;
 
 describe.skipIf(!conBase)('enAcceso', () => {
   beforeAll(async () => {
@@ -242,7 +254,7 @@ describe.skipIf(!conBase)('enAcceso', () => {
             const e = await fallo(
               caso.correr(async (tx) => {
                 pid = (await estado(tx)).pid;
-                await tx.execute(INSERTAR_INTENTO);
+                await tx.execute(caso.escribir);
                 await tx.execute(sql`SELECT ${sql.raw(`public.${funcion}`)}(${valor})`);
                 llego = true; // la guarda no vio nada: solo el nombre de la función
                 return 'siguió';
@@ -253,7 +265,7 @@ describe.skipIf(!conBase)('enAcceso', () => {
             const texto = JSON.stringify(e, Object.getOwnPropertyNames(e as object)) + String(e);
             expect(texto).not.toContain(T1.id);
             expect(texto).not.toContain(T2.id);
-            expect(await contar('intentos_ingreso'), 'se confirmó lo escrito antes de la alteración').toBe(0);
+            expect(await contar(caso.tabla), 'se confirmó lo escrito antes de la alteración').toBe(0);
             await vi.waitFor(async () => expect(await backendVivo(pid), `el backend ${pid} sigue vivo`).toBe(false), {
               timeout: 5_000,
               interval: 100,

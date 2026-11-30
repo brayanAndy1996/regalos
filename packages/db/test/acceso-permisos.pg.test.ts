@@ -154,9 +154,11 @@ describe.skipIf(!conBase)('permisos de las tablas del acceso (catálogo)', () =>
              FROM unnest($1::text[]) AS c`,
           [COLUMNAS[tabla]],
         );
-        expect(efectivos.filter((f) => f.sel).map((f) => f.columna)).toEqual(p.select);
-        expect(efectivos.filter((f) => f.ins).map((f) => f.columna)).toEqual(p.insert);
-        expect(efectivos.filter((f) => f.upd).map((f) => f.columna)).toEqual(p.update);
+        // Mismo conjunto de columnas, sin depender del orden en que se declaran (el ADR lista `estado` antes que el hash).
+        const columnasCon = (permiso: 'sel' | 'ins' | 'upd') => efectivos.filter((f) => f[permiso]).map((f) => f.columna).sort();
+        expect(columnasCon('sel')).toEqual([...p.select].sort());
+        expect(columnasCon('ins')).toEqual([...p.insert].sort());
+        expect(columnasCon('upd')).toEqual([...p.update].sort());
       });
 
       it(`${tabla}: DELETE ${p.delete ? 'sí' : 'no'}; TRUNCATE, REFERENCES y TRIGGER no`, async () => {
@@ -179,10 +181,10 @@ describe.skipIf(!conBase)('permisos de las tablas del acceso (catálogo)', () =>
             AND (has_any_column_privilege('app_acceso', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')
                  OR has_table_privilege('app_acceso', c.oid, 'DELETE, TRUNCATE, TRIGGER'))
          UNION ALL
-         SELECT format('secuencia %s', c.oid::regclass)
-           FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-          WHERE n.nspname IN ('public', 'publico', 'pgboss') AND c.relkind = 'S'
-            AND has_sequence_privilege('app_acceso', c.oid, 'USAGE, SELECT, UPDATE')
+         SELECT format('secuencia %s', s.oid::regclass)
+           FROM (SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                  WHERE n.nspname IN ('public', 'publico', 'pgboss') AND c.relkind = 'S' OFFSET 0) AS s
+          WHERE has_sequence_privilege('app_acceso', s.oid, 'USAGE, SELECT, UPDATE')
          UNION ALL
          SELECT 'CREATE en un esquema' FROM pg_namespace n
           WHERE n.nspname IN ('public', 'publico', 'pgboss') AND has_schema_privilege('app_acceso', n.oid, 'CREATE')

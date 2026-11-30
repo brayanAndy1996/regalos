@@ -9,7 +9,7 @@ import { configPruebas } from './urls.js';
 const DIARIO = new URL('../../migraciones/meta/_journal.json', import.meta.url);
 const NOTAS_PRUEBA_SQL = new URL('../migraciones/0001_notas_prueba.sql', import.meta.url);
 
-const ROLES = ['regalos_app', 'regalos_migrador', 'regalos_cola', 'app_tienda', 'app_publico', 'app_plataforma'];
+const ROLES = ['regalos_app', 'regalos_migrador', 'regalos_cola', 'app_tienda', 'app_publico', 'app_plataforma', 'app_acceso'];
 
 const OBJETOS = [
   { nombre: 'tiendas', sql: "to_regclass('public.tiendas')" },

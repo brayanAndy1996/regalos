@@ -6,8 +6,11 @@
 //   - Toda política permisiva que alcance a `app_tienda` (TO app_tienda) dice exactamente
 //     `<columna> = current_setting('app.tienda_id')::uuid` en USING y en WITH CHECK (si lo tiene): sin
 //     `missing_ok`, sin `true`, sin `NOT false`, sin `IS NOT NULL` a secas y sin nada añadido con OR.
-//   - Las demás solo pueden ser la de `app_plataforma` (`app.ambito = 'plataforma'`) y la de `regalos_vistas`
-//     sobre `tiendas` (`estado = 'activa'`). Ninguna política va a PUBLIC ni a otro rol.
+//   - Las demás solo pueden ser la de `app_plataforma` (`app.ambito = 'plataforma'`), la de `regalos_vistas`
+//     sobre `tiendas` (`estado = 'activa'`) y las de `app_acceso` (005, ADR 0020), cada una con un predicado de la
+//     lista cerrada de su tabla (`app.ambito = 'acceso'` o `'acceso-tienda'` con la tienda y, para escribir, el rol
+//     `vendedor`). `usuarios` es global (tiene `tienda_id` nulo para la plataforma) pero entra en la revisión de
+//     tabla de tienda por su columna y su política de `app_tienda`. Ninguna política va a PUBLIC ni a otro rol.
 // Las restrictivas solo recortan (se combinan con AND) y no se revisan. Agregar otra forma de predicado
 // exige enmendar esta lista en una spec. La autoprueba crea políticas malas en una transacción revertida.
 //
@@ -28,6 +31,31 @@ const ESQUEMAS = ['public', 'publico'];
 const PREDICADO_TIENDA = (columna: string) => `(${columna} = (current_setting('app.tienda_id'::text))::uuid)`;
 const PREDICADO_PLATAFORMA = "(current_setting('app.ambito'::text) = 'plataforma'::text)";
 const PREDICADO_VISTAS = "(estado = 'activa'::text)";
+
+/** Predicados de `app_acceso` (ADR 0020, «Políticas»), tal como los deparsea Postgres 18. */
+const AMBITO_ACCESO = "(current_setting('app.ambito'::text) = 'acceso'::text)";
+const AMBITO_ACCESO_TIENDA = "(current_setting('app.ambito'::text) = 'acceso-tienda'::text)";
+const DE_LA_TIENDA = "(tienda_id = (current_setting('app.tienda_id'::text))::uuid)";
+const ES_VENDEDOR = "(rol = 'vendedor'::text)";
+/** Del vendedor de la tienda: `usuarios` por sí misma y `sesiones` y `enlaces_acceso` por su `usuario_id`. */
+const EXISTE_VENDEDOR_DE_LA_TIENDA = (tabla: string) =>
+  `(EXISTS ( SELECT 1 FROM usuarios u WHERE ((u.id = ${tabla}.usuario_id) AND (u.tienda_id = (current_setting('app.tienda_id'::text))::uuid) AND (u.rol = 'vendedor'::text))))`;
+
+/**
+ * Lista cerrada de predicados de `app_acceso` por tabla; el global vale en las cinco y el de tienda solo donde se indica.
+ * En `usuarios`, leer a toda la tienda vale solo para `SELECT`: escribir exige además `rol = 'vendedor'`.
+ */
+const LEER_DE_LA_TIENDA = `(${AMBITO_ACCESO_TIENDA} AND ${DE_LA_TIENDA})`;
+const PREDICADOS_ACCESO: Readonly<Record<string, readonly string[]>> = {
+  'public.usuarios': [AMBITO_ACCESO, LEER_DE_LA_TIENDA, `(${AMBITO_ACCESO_TIENDA} AND ${DE_LA_TIENDA} AND ${ES_VENDEDOR})`],
+  'public.sesiones': [AMBITO_ACCESO, `(${AMBITO_ACCESO_TIENDA} AND ${EXISTE_VENDEDOR_DE_LA_TIENDA('sesiones')})`],
+  'public.enlaces_acceso': [AMBITO_ACCESO, `(${AMBITO_ACCESO_TIENDA} AND ${EXISTE_VENDEDOR_DE_LA_TIENDA('enlaces_acceso')})`],
+  'public.intentos_ingreso': [AMBITO_ACCESO],
+  'public.tiendas': [AMBITO_ACCESO],
+};
+/** Tablas del acceso (004: RLS habilitada y forzada); se revisan aunque no tengan `tienda_id`. */
+const TABLAS_DEL_ACCESO = ['public.usuarios', 'public.sesiones', 'public.intentos_ingreso', 'public.enlaces_acceso'];
+const sinEspacios = (texto: string | null) => (texto ?? '').replace(/\s+/g, ' ');
 
 /** Predicados permitidos en `pgboss` (H-24), tal como los deparsea Postgres 18. */
 const PREDICADO_TRABAJO_TIENDA = "((data ->> 'tiendaId'::text) = ((current_setting('app.tienda_id'::text))::uuid)::text)";
@@ -86,6 +114,17 @@ async function leerTablasDeTienda(c: Cliente): Promise<TablaDeTienda[]> {
     [ESQUEMAS, Object.keys(COLUMNA_TIENDA_GLOBAL)],
   );
   return rows.map((r) => ({ ...r, columna: COLUMNA_TIENDA_GLOBAL[r.tabla] ?? r.columna }));
+}
+
+async function leerTablasDelAcceso(c: Cliente): Promise<TablaDeCola[]> {
+  const { rows } = await c.query<TablaDeCola>(
+    `SELECT format('%I.%I', n.nspname, c.relname) AS tabla, c.relrowsecurity AS rls, c.relforcerowsecurity AS forzada
+       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE c.relkind IN ('r', 'p') AND format('%I.%I', n.nspname, c.relname) = ANY($1)
+      ORDER BY 1`,
+    [TABLAS_DEL_ACCESO],
+  );
+  return rows;
 }
 
 /** Tablas de `pgboss` en las que app_tienda o app_plataforma tienen INSERT (de tabla o de alguna columna). */
@@ -194,6 +233,13 @@ function fallosDePolitica(p: Politica, columnaTienda: string | undefined): strin
     exigir(PREDICADO_PLATAFORMA, "no es app.ambito = 'plataforma'");
   } else if (rol === 'regalos_vistas' && p.tabla === 'public.tiendas') {
     exigir(PREDICADO_VISTAS, "no es estado = 'activa'");
+  } else if (rol === 'app_acceso' && p.tabla in PREDICADOS_ACCESO) {
+    const permitidos = (PREDICADOS_ACCESO[p.tabla] ?? []).filter((x) => x !== LEER_DE_LA_TIENDA || p.orden === 'SELECT');
+    if (!esInsert && !permitidos.includes(sinEspacios(p.usando)))
+      fallos.push(`${id}: USING no está en la lista cerrada de ${p.tabla}: ${sinEspacios(p.usando) || '(vacío)'}`);
+    if (p.comprobando !== null && !permitidos.includes(sinEspacios(p.comprobando)))
+      fallos.push(`${id}: WITH CHECK no está en la lista cerrada de ${p.tabla}: ${sinEspacios(p.comprobando)}`);
+    if (esInsert && p.comprobando === null) fallos.push(`${id}: INSERT sin WITH CHECK`);
   } else {
     fallos.push(`${id}: rol no permitido en una política`);
   }
@@ -213,6 +259,10 @@ async function revisarPoliticas(c: Cliente): Promise<RevisionPoliticas> {
     if (deTienda.length === 0) fallan.push(`${t.tabla}: tabla de tienda sin política para app_tienda`);
   }
   for (const p of politicas) if (p.permisiva) fallan.push(...fallosDePolitica(p, columnaDe.get(p.tabla)));
+  for (const t of await leerTablasDelAcceso(c)) {
+    if (!t.rls) fallan.push(`${t.tabla}: tabla del acceso sin RLS`);
+    else if (!t.forzada) fallan.push(`${t.tabla}: tabla del acceso sin FORCE`);
+  }
   const cola = await revisarCola(c);
 
   return {
@@ -247,9 +297,9 @@ describe.skipIf(!conBase)('H-27 · catálogo de políticas (pg_policies)', () =>
   beforeAll(prepararBase);
   afterAll(limpiarBase);
 
-  it('con las migraciones reales: tiendas y notas_prueba pasan y no hay otras formas de predicado', async () => {
+  it('con las migraciones reales: tiendas, notas_prueba y usuarios pasan y no hay otras formas de predicado', async () => {
     const r = await conCliente('admin', revisarPoliticas);
-    expect(r.tablasDeTienda).toEqual(['public.notas_prueba', 'public.tiendas']);
+    expect(r.tablasDeTienda).toEqual(['public.notas_prueba', 'public.tiendas', 'public.usuarios']);
     expect(r.revisadas).toEqual(
       expect.arrayContaining([
         'public.notas_prueba · notas_prueba_tienda',
@@ -257,6 +307,18 @@ describe.skipIf(!conBase)('H-27 · catálogo de políticas (pg_policies)', () =>
         'public.tiendas · tiendas_tienda',
         'public.tiendas · tiendas_plataforma',
         'public.tiendas · tiendas_vistas',
+        'public.tiendas · tiendas_acceso',
+        'public.usuarios · usuarios_tienda',
+        'public.usuarios · usuarios_plataforma',
+        'public.usuarios · usuarios_acceso',
+        'public.usuarios · usuarios_acceso_tienda_leer',
+        'public.usuarios · usuarios_acceso_tienda_crear',
+        'public.usuarios · usuarios_acceso_tienda_cambiar',
+        'public.sesiones · sesiones_acceso',
+        'public.sesiones · sesiones_acceso_tienda',
+        'public.intentos_ingreso · intentos_ingreso_acceso',
+        'public.enlaces_acceso · enlaces_acceso_acceso',
+        'public.enlaces_acceso · enlaces_acceso_tienda',
       ]),
     );
     expect(r.fallan, r.fallan.join('\n')).toEqual([]);
@@ -434,6 +496,33 @@ describe.skipIf(!conBase)('H-27 · catálogo de políticas (pg_policies)', () =>
     ],
     ['plataforma sin ámbito', 'CREATE POLICY mala ON public.notas_prueba TO app_plataforma USING (true)', /mala \(app_plataforma\): USING no es app\.ambito/],
     ['vistas en otra tabla', "CREATE POLICY mala ON public.notas_prueba TO regalos_vistas USING (texto = 'x')", /mala \(regalos_vistas\): rol no permitido/],
+    ['app_acceso en una tabla fuera de su lista', "CREATE POLICY mala ON public.notas_prueba TO app_acceso USING (current_setting('app.ambito') = 'acceso')", /mala \(app_acceso\): rol no permitido/],
+    ['app_acceso con true', 'CREATE POLICY mala ON public.sesiones TO app_acceso USING (true) WITH CHECK (true)', /mala \(app_acceso\): USING no está en la lista cerrada de public\.sesiones/],
+    [
+      'app_acceso con el ámbito y un OR true',
+      "CREATE POLICY mala ON public.intentos_ingreso TO app_acceso USING (current_setting('app.ambito') = 'acceso' OR true)",
+      /mala \(app_acceso\): USING no está en la lista cerrada de public\.intentos_ingreso/,
+    ],
+    [
+      'app_acceso con missing_ok',
+      "CREATE POLICY mala ON public.usuarios FOR SELECT TO app_acceso USING (current_setting('app.ambito', true) = 'acceso')",
+      /mala \(app_acceso\): USING no está en la lista cerrada de public\.usuarios/,
+    ],
+    [
+      'app_acceso de tienda sin la tienda en usuarios',
+      "CREATE POLICY mala ON public.usuarios FOR SELECT TO app_acceso USING (current_setting('app.ambito') = 'acceso-tienda')",
+      /mala \(app_acceso\): USING no está en la lista cerrada de public\.usuarios/,
+    ],
+    [
+      'app_acceso de tienda que escribe a cualquier rol',
+      "CREATE POLICY mala ON public.usuarios FOR INSERT TO app_acceso WITH CHECK (current_setting('app.ambito') = 'acceso-tienda' AND tienda_id = current_setting('app.tienda_id')::uuid)",
+      /mala \(app_acceso\): WITH CHECK no está en la lista cerrada de public\.usuarios: .*'acceso-tienda'.*tienda_id/,
+    ],
+    [
+      'app_acceso con el ámbito de tienda en intentos_ingreso',
+      "CREATE POLICY mala ON public.intentos_ingreso TO app_acceso USING (current_setting('app.ambito') = 'acceso-tienda')",
+      /mala \(app_acceso\): USING no está en la lista cerrada de public\.intentos_ingreso/,
+    ],
   ])('falla con una política mala: %s', async (_caso, sentencia, motivo) => {
     const { fallan } = await revisarConCambios([sentencia]);
     expect(fallan.some((f) => f.startsWith('public.') && motivo.test(f)), fallan.join('\n')).toBe(true);
@@ -452,6 +541,16 @@ describe.skipIf(!conBase)('H-27 · catálogo de políticas (pg_policies)', () =>
         'publico.pol_sin_rls: tabla de tienda sin RLS',
         'public.pol_sin_force: tabla de tienda sin FORCE',
       ]),
+    );
+  });
+
+  it('falla si una tabla del acceso pierde FORCE o RLS, aunque no tenga tienda_id', async () => {
+    const { fallan } = await revisarConCambios([
+      'ALTER TABLE public.sesiones NO FORCE ROW LEVEL SECURITY',
+      'ALTER TABLE public.intentos_ingreso DISABLE ROW LEVEL SECURITY',
+    ]);
+    expect(fallan).toEqual(
+      expect.arrayContaining(['public.sesiones: tabla del acceso sin FORCE', 'public.intentos_ingreso: tabla del acceso sin RLS']),
     );
   });
 

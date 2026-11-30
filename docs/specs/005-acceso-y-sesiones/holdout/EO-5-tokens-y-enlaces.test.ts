@@ -24,6 +24,9 @@ import {
 
 const m = usarMundo();
 
+/** Tercera contraseña inventada (tras `NUEVA`), para probar que un enlace usado no vuelve a servir. */
+const TERCERA = 'tercera-CLAVE-789';
+
 const ALFABETO = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
 async function restablecer(token: string, nueva = NUEVA, o: { origin?: string | null } = {}): Promise<Respuesta> {
@@ -215,11 +218,11 @@ describe('EO-5 · enlaces de activación y restablecimiento', () => {
     for (const t of [beto1, beto2]) esNoAutenticado(await m.get('/api/acceso/sesion', t), 'sesión de Beto tras restablecer');
     expect((await m.get('/api/acceso/sesion', ana)).status, 'las de otros no se tocan').toBe(200);
     expect(await m.sesionesDe(BETO.id)).toBe(0);
-    const segundo = await restablecer(token, 'tercera-CLAVE-789');
+    const segundo = await restablecer(token, TERCERA);
     expect(segundo.status).toBe(400);
     expect(codigoDe(segundo)).toBe('ENLACE_INVALIDO');
     expect(await puedeIngresar(BETO.celular, NUEVA), 'la contraseña es la del primer uso').toBe(true);
-    expect(await puedeIngresar(BETO.celular, 'tercera-CLAVE-789')).toBe(false);
+    expect(await puedeIngresar(BETO.celular, TERCERA)).toBe(false);
     expect(await puedeIngresar(BETO.celular, CLAVE), 'la anterior ya no entra').toBe(false);
     expect(await m.sql('SELECT count(*)::int AS n FROM public.enlaces_acceso')).toEqual([{ n: 0 }]);
   });
