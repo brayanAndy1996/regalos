@@ -13,10 +13,10 @@
 | T2 | tester | Opus · high | T1 | sí | — | — | hecha |
 | T3 | devops | Sonnet · medium | T1, T2 | — | — | T4 | hecha |
 | T4 | devops | Sonnet · medium | T1 | — | — | T3 | hecha |
-| T5 | tester | Opus · high | T3, T4 | sí | — | T6, T7, T8 | pendiente |
-| T6 | tester | Opus · high | T3, T4 | sí | — | T5, T7, T8 | pendiente |
-| T7 | tester | Opus · high | T3 | sí | — | T5, T6, T8 | pendiente |
-| T8 | tester | Opus · high | T3, T4 | — | — | T5, T6, T7 | pendiente |
+| T5 | tester | Opus · high | T3, T4 | sí | — | T6, T7, T8 | hecha |
+| T6 | tester | Opus · high | T3, T4 | sí | — | T5, T7, T8 | hecha |
+| T7 | tester | Opus · high | T3 | sí | — | T5, T6, T8 | hecha |
+| T8 | tester | Opus · high | T3, T4 | — | — | T5, T6, T7 | hecha |
 | T9 | devops | Opus · high | T7 | — | — | T10 | hecha |
 | T10 | backend | Opus · high | T5, T6 | — | — | T9 | hecha |
 | T11 | backend | Sonnet · medium | T10 | — | — | — | hecha |
