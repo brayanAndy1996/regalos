@@ -9,10 +9,10 @@
 
 | ID | Rol | Modelo · esfuerzo | Depende de | TDD | ADV | ∥ | Estado |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T1 | backend | Sonnet · medium | — | — | — | — | pendiente |
-| T2 | tester | Opus · high | T1 | sí | — | — | pendiente |
-| T3 | devops | Sonnet · medium | T1, T2 | — | — | T4 | pendiente |
-| T4 | devops | Sonnet · medium | T1 | — | — | T3 | pendiente |
+| T1 | backend | Sonnet · medium | — | — | — | — | hecha |
+| T2 | tester | Opus · high | T1 | sí | — | — | hecha |
+| T3 | devops | Sonnet · medium | T1, T2 | — | — | T4 | hecha |
+| T4 | devops | Sonnet · medium | T1 | — | — | T3 | hecha |
 | T5 | tester | Opus · high | T3, T4 | sí | — | T6, T7, T8 | pendiente |
 | T6 | tester | Opus · high | T3, T4 | sí | — | T5, T7, T8 | pendiente |
 | T7 | tester | Opus · high | T3 | sí | — | T5, T6, T8 | pendiente |
