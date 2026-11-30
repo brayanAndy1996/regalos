@@ -34,6 +34,7 @@
 | T19a | tester | Opus · high | T19 | sí | — | T19c | hecha |
 | T19b | backend | Sonnet · medium | T19a | — | — | T19c | hecha |
 | T19c | devops | Haiku · medium | T19 | — | — | T19a, T19b | hecha |
+| T20a | devops | Sonnet · medium | T19 | — | — | — | pendiente |
 | T20 | devops | Sonnet · medium | T19 | — | — | — | pendiente |
 | T21 | arquitecto | Opus · high | T19 | — | — | T20 | condicional |
 
@@ -188,6 +189,12 @@ Contexto: `.github/workflows/ci-completo.yml` (job `mutantes`); `scripts/ci-muta
 Hacer: el job tiene `timeout-minutes: 30`, pero los mutantes de db tardaron 58 min en local (777, `concurrency: 1`) y en 004 corren también los de config y las dos coberturas: subir el límite con margen (p. ej. 150) o partir el job por paquete con su propio límite, sin bajar umbrales ni saltar paquetes
 Hecho cuando: `actionlint` (o revisión) sin errores; el límite cubre el doble de lo medido; `pnpm lint` y `pnpm typecheck` en verde
 Escalamientos: si el tiempo en CI pasa de 6 h, lo reporta (límite de GitHub)
+
+### T20a · El job `mutantes` falla en el PR #4 por herramientas faltantes (devops)
+Contexto: `.github/workflows/ci-completo.yml` (job `mutantes`); `.github/workflows/ci-liviano.yml` (pasos «Instalar Python (para semgrep)» e «Instalar semgrep y gitleaks»); `scripts/ci-mutantes.sh`; log del PR #4 (`gh api repos/brayanAndy1996/regalos/actions/jobs/141885963818/logs`)
+Hacer: el paso «Cobertura y mutantes» salió en 38 s con «gitleaks no está instalado y estamos en CI» y «semgrep no está instalado y estamos en CI» (las pruebas de `@regalos/config` corren en `cobertura`). Instalar semgrep y gitleaks en ese job igual que en `ci-liviano.yml` (misma versión de gitleaks, `gitleaks` en el PATH), sin saltar pruebas ni bajar umbrales. Antes de subir, reproducir lo que se pueda en local con `CI=true` y Postgres propio: `cobertura` de `@regalos/config` y de `@regalos/db` (los mutantes de db ya se midieron en 59 min; no los repitas) y revisar el log por otros pasos que fallen después de ese. Revisar también el aviso `password authentication failed for user "runner"` del log de Postgres y decir si es relevante
+Hecho cuando: las dos coberturas pasan en local con `CI=true`; el job `mutantes` no falla por herramientas; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si aparece otro fallo que exija cambiar código fuera de `.github/`, `scripts/` o `infra/`, lo reporta sin tocarlo
 
 ### T20 · Cierre (devops, paso 10)
 Contexto: `docs/specs/_plantilla/cierre.md`; `docs/specs/METRICAS.md`; `docs/specs/ESTADO.md`
