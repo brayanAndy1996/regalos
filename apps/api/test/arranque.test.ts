@@ -47,12 +47,26 @@ function lineaUnicaJson(salida: string): Record<string, unknown> {
 
 describe('api · config inválida al arrancar', () => {
   it('CA-1: ENTORNO=produccion sin DATABASE_URL sale con 1 y una línea config.invalida', async () => {
-    const r = await ejecutar([MAIN], { env: { ENTORNO: 'produccion' }, cwd: tmp.ruta, limiteMs: LIMITE_SALIDA_MS });
+    // Desde 005 `PANEL_URL` también es obligatoria en producción: se da válida para que la única faltante sea `DATABASE_URL`.
+    const r = await ejecutar([MAIN], {
+      env: { ENTORNO: 'produccion', PANEL_URL: 'https://panel.example.com' },
+      cwd: tmp.ruta,
+      limiteMs: LIMITE_SALIDA_MS,
+    });
 
     expect(r.codigo, `debía salir con 1; salida:\n${r.salida}`).toBe(1);
     const linea = lineaUnicaJson(r.salida);
     expect(linea.evento).toBe('config.invalida');
     expect(linea.variables).toEqual(['DATABASE_URL']);
+  }, 30_000);
+
+  it('005: ENTORNO=produccion sin DATABASE_URL ni PANEL_URL nombra las dos, en orden alfabético', async () => {
+    const r = await ejecutar([MAIN], { env: { ENTORNO: 'produccion' }, cwd: tmp.ruta, limiteMs: LIMITE_SALIDA_MS });
+
+    expect(r.codigo, `debía salir con 1; salida:\n${r.salida}`).toBe(1);
+    const linea = lineaUnicaJson(r.salida);
+    expect(linea.evento).toBe('config.invalida');
+    expect(linea.variables).toEqual(['DATABASE_URL', 'PANEL_URL']);
   }, 30_000);
 
   it('CA-2: DATABASE_URL y PORT inválidos: sale con 1, variables en orden alfabético y sin filtrar valores', async () => {

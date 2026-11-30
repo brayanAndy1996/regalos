@@ -49,6 +49,11 @@ interface Ruta {
   readonly verificar?: (r: Respuesta, rol: RolUsuario) => void;
 }
 
+/** A quién suspende `preparar` y reactiva `llamar` en `usuarios.reactivar`: nunca al propio actor. */
+function objetivoDeReactivar(rol: RolUsuario): UsuarioDePrueba {
+  return rol === 'vendedor' ? ANA : BETO;
+}
+
 const TODOS = ROLES;
 const GESTORES: readonly RolUsuario[] = ['dueno', 'administrador'];
 
@@ -108,10 +113,12 @@ const RUTAS: readonly Ruta[] = [
   {
     nombre: 'usuarios.reactivar',
     roles: GESTORES,
-    preparar: async () => {
-      await consultar("UPDATE public.usuarios SET estado = 'suspendido' WHERE id = $1", [BETO.id]);
+    // Beto es el objetivo, salvo cuando es el actor («vendedor»): suspenderlo mataría su sesión y daría 401, no 403.
+    // En ese caso el objetivo suspendido es Ana, y lo que se prueba es que el rol no alcanza (403).
+    preparar: async (rol) => {
+      await consultar("UPDATE public.usuarios SET estado = 'suspendido' WHERE id = $1", [objetivoDeReactivar(rol).id]);
     },
-    llamar: (api, t) => api.accionSobre(t, BETO.id, 'reactivar'),
+    llamar: (api, t, rol) => api.accionSobre(t, objetivoDeReactivar(rol).id, 'reactivar'),
   },
   {
     nombre: 'usuarios.generarEnlace',
