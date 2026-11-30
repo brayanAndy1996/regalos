@@ -128,10 +128,12 @@ async function exigirOtroAdministrador(tx: Tx, id: string): Promise<void> {
   if (!activos.some((a) => a.id !== id)) throw errorConNombre('ULTIMO_ADMINISTRADOR');
 }
 
-async function cambiarEstado(deps: DepsAcceso, actor: ActorAcceso, id: string, accion: Accion): Promise<Usuario> {
+async function cambiarEstado(deps: DepsAcceso, actor: ActorAcceso, idEscrito: string, accion: Accion): Promise<Usuario> {
+  // Los UUID se comparan en minúsculas: «ABC…» y «abc…» son el mismo usuario.
+  const id = idEscrito.toLowerCase();
   const alcance = alcanceDe(actor);
   const baja = accion !== 'reactivar';
-  if (baja && id === actor.usuario.id) throw errorConNombre('PROHIBIDO');
+  if (baja && id === actor.usuario.id.toLowerCase()) throw errorConNombre('PROHIBIDO');
   const ahora = deps.reloj.ahora();
 
   const cambiado = await enAcceso(alcance, async (tx) => {

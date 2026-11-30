@@ -87,6 +87,16 @@ export async function ingresar(deps: DepsAcceso, entrada: EntradaIngresar): Prom
   const venceEn = new Date(ahora.getTime() + politica.duracionMaximaMs);
   const venceInactividad = new Date(ahora.getTime() + politica.inactividadMs);
   await enGlobal(async (tx) => {
+    // Argon2 corrió fuera de la transacción: con la fila bloqueada, un cambio de contraseña en curso termina antes
+    // de comprobar o espera a que esta sesión exista para borrarla (H-38).
+    const [vigente] = await filas<{ hash_contrasena: string | null }>(
+      tx,
+      sql`SELECT hash_contrasena FROM usuarios WHERE id = ${usuario.id} FOR SHARE`,
+    );
+    if (vigente?.hash_contrasena !== usuario.hash_contrasena) {
+      deps.log.warn('acceso.fallo', { motivo: 'credenciales', usuarioId: usuario.id, rol: usuario.rol });
+      throw errorConNombre('CREDENCIALES_INVALIDAS');
+    }
     await reiniciarConteo(tx, claveDeCelular(usuario.celular));
     await devolverIntento(tx, claveDeIp(entrada.ip), LIMITE_POR_IP);
     await tx.execute(
