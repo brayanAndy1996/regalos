@@ -193,15 +193,16 @@ jobs:
     needs: cambios
     if: needs.cambios.outputs.codigo == 'true'
     runs-on: ubuntu-latest
-    # Un job por paquete, cada uno con su Postgres. timeout = tiempo medido × 1,5 (T19, CI 2 en 4 vCPU compartidas):
-    # aplicación 25,8 min → 40; API 21,6 min → 35; db 155,2 min → 240 (bajo el límite de 6 h de GitHub).
-    # config 1,4 min (script con CI=true, T22c) → 10: el margen cubre instalar y compilar el job, que no entra en el script.
+    # Un job por paquete, cada uno con su Postgres. timeout = (script + preparación) × 1,5 (T22f, clon limpio con CI=true,
+    # medido con aplicación y API en paralelo en 4 vCPU; instalar 12 s, compilar 13 s, preparar Postgres 3 s):
+    # aplicación 47,9 min → 75; API 35,5 min → 55; config 2,1 min → 10 (sin medir pip install de semgrep);
+    # db 155,2 min (T19) → 240 (bajo el límite de 6 h de GitHub).
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { etiqueta: aplicación, paquete: packages/aplicacion, timeout: 40 }
-          - { etiqueta: API, paquete: apps/api, timeout: 35 }
+          - { etiqueta: aplicación, paquete: packages/aplicacion, timeout: 75 }
+          - { etiqueta: API, paquete: apps/api, timeout: 55 }
           - { etiqueta: db, paquete: packages/db, timeout: 240 }
           - { etiqueta: config, paquete: packages/config, timeout: 10 }
     timeout-minutes: ${{ matrix.timeout }}
