@@ -5,6 +5,9 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'],
+    // Los escenarios de regresion-005 montan la API y hacen argon2 real: un archivo tarda varios segundos.
+    testTimeout: 180_000,
+    hookTimeout: 300_000,
     fileParallelism: false,
     maxWorkers: 1,
   },

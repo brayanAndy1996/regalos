@@ -24,6 +24,8 @@ describe('EO-3 · la otra tienda ve un 404 idéntico', () => {
     const gael = (nuevo.json?.usuario as { id: string }).id;
     const antes = await m.instantanea();
     const sesionesAntes = await m.sql('SELECT usuario_id, count(*)::int AS n FROM public.sesiones GROUP BY usuario_id ORDER BY usuario_id');
+    // El alta de Gael (CA-13) ya dejó su enlace de activación: lo que no debe pasar es que los ataques generen otro.
+    const enlacesAntes = await m.sql('SELECT count(*)::int AS n FROM public.enlaces_acceso');
 
     const objetivos: [string, string][] = [
       ['vendedor de T1 (Gael)', gael],
@@ -48,7 +50,7 @@ describe('EO-3 · la otra tienda ve un 404 idéntico', () => {
     }
     expect(await m.instantanea(), 'ninguna fila de usuarios cambió').toBe(antes);
     expect(await m.sql('SELECT usuario_id, count(*)::int AS n FROM public.sesiones GROUP BY usuario_id ORDER BY usuario_id')).toEqual(sesionesAntes);
-    expect(await m.sql('SELECT count(*)::int AS n FROM public.enlaces_acceso')).toEqual([{ n: 0 }]);
+    expect(await m.sql('SELECT count(*)::int AS n FROM public.enlaces_acceso')).toEqual(enlacesAntes);
     // Las sesiones de T1 y de Dante siguen sirviendo: no se cerró ninguna.
     expect((await m.get('/api/acceso/sesion', ana)).status).toBe(200);
     expect((await m.get('/api/acceso/sesion', dante)).status).toBe(200);

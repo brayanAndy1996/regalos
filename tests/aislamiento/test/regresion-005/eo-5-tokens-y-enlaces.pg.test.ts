@@ -280,11 +280,15 @@ describe('EO-5 · enlaces de activación y restablecimiento', () => {
     const ajeno = await restablecer(token, NUEVA, { origin: ATAQUE });
     expect(ajeno.status).toBe(403);
     expect(await puedeIngresar(BETO.celular, NUEVA)).toBe(false);
+    // El mensaje fijo lleva la palabra «contraseña»: que no se repite la enviada se prueba con el cuerpo idéntico para
+    // las cuatro débiles (un eco lo cambiaría), no con `not.toContain`.
+    let cuerpoDebil: string | undefined;
     for (const debil of ['1234567', '12345678', 'contraseña', 'a'.repeat(7)]) {
       const r = await restablecer(token, debil);
       expect(r.status, `${debil}: ${r.texto}`).toBe(400);
       expect(codigoDe(r)).toBe('CONTRASENA_DEBIL');
-      expect(r.texto).not.toContain(debil.length > 7 ? debil : 'zzzz');
+      cuerpoDebil ??= r.texto;
+      expect(r.texto, `${debil}: el cuerpo no depende de la contraseña enviada`).toBe(cuerpoDebil);
     }
     expect(await puedeIngresar(BETO.celular, CLAVE), 'ninguna contraseña débil se guardó').toBe(true);
     // Un suspendido que usa un enlace sigue suspendido.
