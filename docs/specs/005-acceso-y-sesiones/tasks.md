@@ -50,9 +50,10 @@
 | T21 | tester | Opus · high | T20 | — | — | — | hecha |
 | T22 | arquitecto | Opus · high | T21 | — | — | — | hecha: cambios pedidos (`revision.md`; H-51 a H-53) |
 | T22a | tester | Opus · high | T22 | sí | — | T22c | hecha |
-| T22b | backend | Opus · high | T22a | — | — | T22c | pendiente |
+| T22b | backend | Opus · high | T22a | — | — | T22c | hecha |
+| T22e | tester | Opus · high | T22b | — | — | — | pendiente |
 | T22c | devops | Sonnet · medium | T22 | — | — | T22a, T22b | hecha |
-| T22d | arquitecto | Opus · high | T22b, T22c | — | — | — | pendiente |
+| T22d | arquitecto | Opus · high | T22e, T22c | — | — | — | pendiente |
 | T23 | devops | Sonnet · medium | T22d | — | — | — | pendiente |
 | T24 | arquitecto | Opus · high | T23 | — | — | — | pendiente |
 
@@ -306,7 +307,13 @@ Hacer: (1) sumar `packages/config` a la matriz de `mutantes`, con `timeout` = la
 Hecho cuando: corrida local de `scripts/ci-mutantes.sh "" --paquete packages/config` con `CI=true`, en verde con el umbral real (puntaje y duración en el reporte; si queda bajo 80, lo reporta y no baja el umbral); la guarda en rojo con una fila borrada y en verde con todas; `test:e2e` en verde con la pila levantada desde un clon limpio; `actionlint` sin errores; `pnpm lint` y `pnpm typecheck` en verde
 Escalamientos: si config queda bajo el umbral, lo reporta para una tarea del tester; si Playwright no puede correr en el runner, lo reporta con el error
 
-### T22d · Revisión de T22a a T22c (arquitecto)
+### T22e · Ajustar el control de `mutantes-t19` al nuevo `restablecer` (tester)
+Contexto: reporte de T22b (el control «un token bien formado sí llega a la tabla de enlaces», `packages/aplicacion/test/acceso/mutantes-t19.pg.test.ts:280`, espera un `DELETE` sobre `enlaces_acceso` aunque no haya enlace; ahora `restablecer` solo hace un `SELECT` antes de bloquear al usuario); `packages/aplicacion/src/acceso/restablecer.ts`
+Hacer: cambiar el disparador a `SELECT` o comprobar otra cosa que el código sí haga, sin perder lo que la prueba protege (que un token mal formado no llegue a la tabla y uno bien formado sí). Revisar que los 8 casos de token mal formado sigan matando el mutante de la guarda; si no lo hacen, ajustarlos. Volver a medir `restablecer.ts` con `stryker --mutate src/acceso/restablecer.ts --force`
+Hecho cuando: `pnpm --filter @regalos/aplicacion test:pg` 300/300; `restablecer.ts` ≥ 80 % de mutantes y ≥ 90 % de cobertura; `pnpm lint` y `pnpm typecheck` en verde; anotar en `resultados.md` los puntajes finales de los 4 archivos de T22b (datos 100, restablecer, sesiones 100, usuarios 95,88)
+Escalamientos: si algo solo se arregla en producción, lo reporta
+
+### T22d · Revisión de T22a a T22e (arquitecto)
 Contexto: `revision.md`; el diff de T22a a T22c
 Hacer: comprobar el orden de candados en todo el módulo de acceso (no solo en los dos casos de H-51), la guarda de la matriz y la E2E en CI; actualizar `revision.md` con el veredicto
 Hecho cuando: aprobada, o con tareas nuevas en este archivo
