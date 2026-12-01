@@ -90,3 +90,107 @@ db (`acceso.ts` 26, `contexto.ts` 15, `tablas.ts` 2):
 - **H-T19-5 · `timeout-minutes: 150` del job `mutantes` no alcanza.** Medido con contención: db 155 min (más 53 min de la pasada parcial, que no cuenta en CI), aplicación 26 min, API 22 min: suma de 203 min en una máquina de 4 vCPU compartida entre las tres corridas (no medí cada una sola), y T20 pide ≥ 1,5 × la medida (≈ 305 min, bajo las 6 h de GitHub). Conviene un job por paquete o `ignoreStatic` (106 de los 905 mutantes de db son estáticos y se estiman en el 84 % del tiempo de db).
 - **H-T19-6 · Stryker `--incremental` reutiliza los mutantes estáticos** (constantes y definiciones de módulo, como la lista de contraseñas comunes o `acceso.ts`) aunque se agreguen pruebas, porque no tienen pruebas que los cubran una por una; para volver a medirlos hace falta `--force` o una corrida completa. Lo apliqué así; vale una línea en la plantilla de verificación.
 - **Pendiente de la orquestación:** las carpetas `.stryker-tmp` (en `packages/aplicacion`, `packages/db` y la raíz, por H-T19-1) siguen en disco; el hook del rol tester no deja borrarlas. Están ignoradas por git y por ESLint.
+
+## T21 · Verificación final (tester, 2026-11-30 a 2026-12-01)
+
+Rama `claude/cool-einstein-1mqglr` en el commit `a6da798`, sin cambios sin comprometer. Postgres 18 propio (`COMPOSE_PROJECT_NAME=regalos-t21-005`, `POSTGRES_PUERTO=55521`, `ENTORNO=prueba`, migraciones con el migrador), levantado con `docker compose -f infra/compose.dev.yml up -d --wait postgres`; para la E2E, además `up -d --build migrador api panel` (imágenes reales del `Dockerfile`). Apagado al final con `docker compose -f infra/compose.dev.yml down -v --rmi local`. Las cuatro `DATABASE_URL*` apuntan a `localhost:55521/regalos` con las claves de desarrollo (`regalos_app`, `regalos_cola`, `regalos_migrador`, `regalos`) y `PANEL_URL=http://localhost:3001`. Sin builds en paralelo.
+
+### Resumen
+
+| Comprobación | Comando | Resultado |
+| --- | --- | --- |
+| Ocultos EO-1 a EO-6 | `HOLDOUT_SIN_COMPILAR=1 pnpm --filter @regalos/api exec vitest run --config ../../docs/specs/005-acceso-y-sesiones/holdout/vitest.config.ts` (tras `pnpm build`) | **63 de 65**; 4 archivos en verde (EO-1, EO-2, EO-4, EO-6) y 2 pruebas rojas, una en EO-3 y otra en EO-5. **No es sobreajuste**: las dos son defectos de los propios ocultos (ver abajo). 32 s, salida 1 |
+| `test:pg` de todo el monorepo | `pnpm test:pg` (turbo, `--concurrency=1`) | `Tasks: 11 successful, 11 total`, salida 0, 2 min 53 s. db 22 archivos / 839 pruebas; aplicación 13 / 297; API 12 / 387; `tests/aislamiento` 15 / 306; todas en verde |
+| Pruebas sin base | `pnpm exec turbo run test --force` (sin `DATABASE_URL*`) | `Tasks: 21 successful, 21 total`, salida 0, 27 s (contracts 91, config 1382, aislamiento 21, db 28 + 3 omitidas, api 9, worker 5, panel 2, marketplace 2) |
+| E2E de la cookie en Chromium | `PLAYWRIGHT_BROWSERS_PATH=<scratchpad>/pw pnpm --filter @regalos/tests-e2e test:e2e` con la pila de `docker compose` (panel :3001, API :3000) | `5 passed (2.1s)`, salida 0 |
+| Lint | `pnpm lint` | salida 0 |
+| Tipos | `pnpm exec turbo run typecheck --force` | `Tasks: 18 successful, 18 total`, 0 en caché, salida 0 |
+| Mutantes de `usuarios.ts` (T19c) | `pnpm exec stryker run --mutate src/acceso/usuarios.ts --force` en `packages/aplicacion` | **95,88 %** (186 muertos, 8 sobrevivientes, 0 sin cobertura), `Final mutation score of 95.88 is greater than or equal to break threshold 80`, salida 0, 4 min 57 s |
+
+La cobertura y el resto de los mutantes siguen con T19: desde T19 (`8391c52`) el único cambio de código de producción es T19c en `packages/aplicacion/src/acceso/usuarios.ts` (`git log 8391c52..HEAD -- packages/{db,aplicacion,contracts}/src apps/api/src` trae solo `5c2e633`); db y API cambiaron únicamente su configuración (T20b, `07d1476`).
+
+### Ocultos: dos defectos de los propios escenarios (hallazgo H-T21-1)
+
+Corridos contra el código actual, 63 de 65 pasan. Con las pruebas visibles en verde, las dos rojas no vienen del código: el código hace lo que la spec manda.
+
+- **EO-3, «Carla contra Beto, Ana, un eliminado, un administrador y un inexistente»** (`EO-3-otra-tienda-por-http.test.ts:51`): espera `SELECT count(*) FROM public.enlaces_acceso` = 0, pero antes, en el mismo escenario, Ana da de alta a Gael con `usuarios.crear` y por CA-13 esa alta deja su enlace de activación (1 fila). Recibido `[{ n: 1 }]`. La intención («ningún ataque genera enlaces») se conserva comparando con el conteo tomado antes del recorrido. Las aserciones que siguen (líneas 52 y 53: las sesiones de Ana y Dante siguen sirviendo) no llegaron a correr.
+- **EO-5, «restablecer exige el Origin del panel y una contraseña que cumpla…»** (`EO-5-tokens-y-enlaces.test.ts:287`): comprueba que el cuerpo del 400 no repite la contraseña débil enviada (`not.toContain(debil)`), pero una de las débiles es la palabra `contraseña` y el mensaje fijo de `CONTRASENA_DEBIL` dice «La contraseña debe tener al menos 8 caracteres…». Falso positivo del eco. Una forma que conserva la intención: comparar que el cuerpo del 400 es idéntico para las cuatro débiles. Las aserciones que siguen (ninguna débil se guardó; un enlace no reactiva a un suspendido) no llegaron a correr.
+- **No los corregí ni los pasé a la suite**: la instrucción de T21 es pasarlos «sin cambiar su contenido» y arreglarlos exigiría tocar sus aserciones. Quedan en `docs/specs/005-acceso-y-sesiones/holdout/` (con `comun.ts`, `vitest.config.ts` y `preparar.mjs`) y fuera de `tests/`; como en 004 (T18), hace falta que el orquestador autorice las dos correcciones y luego se mueven a `tests/aislamiento/test/regresion-005/` como `*.pg.test.ts` (la profundidad de `../../../../` es la misma que desde `holdout/`; faltaría `testTimeout: 180_000` y `hookTimeout: 300_000` en `tests/aislamiento/vitest.config.ts`, porque un archivo tarda hasta 8 s).
+- Lo que los ocultos defendían de esas dos pruebas lo cubren las visibles: CA-16 por HTTP (`tests/aislamiento/test/http-co09.pg.test.ts`: «la foto de las cuentas sigue igual», sin enlaces nuevos) y la entrada hostil sin eco (`apps/api/test/entrada-400.pg.test.ts`, «cambiarContrasena y restablecer»).
+
+### Criterios de aceptación con evidencia
+
+Todas las pruebas citadas están en verde en la corrida de `test:pg` de arriba (salvo indicación). `aplic.` = `packages/aplicacion/test/acceso/`; `api` = `apps/api/test/`; `aisl.` = `tests/aislamiento/test/`; `db` = `packages/db/test/`; `contr.` = `packages/contracts/test/acceso.test.ts`.
+
+| CA | Evidencia |
+| --- | --- |
+| CA-1 | `aplic./ingresar.pg.test.ts` («CA-1 · ingreso correcto»: tres formatos del celular, dos tokens distintos que sirven); `api/ingreso-cookie.pg.test.ts` («CA-1: ingresar»: 200, cookie `__Host-sesion` con `HttpOnly; Secure; SameSite=Lax; Path=/` sin `Domain`, token ausente del cuerpo y de otros encabezados); `contr.` («Celular y normalizarCelular»); E2E de Chromium: el navegador acepta la cookie en `http://localhost` (prueba 1 de 5); ocultos EO-4 (variantes del celular) |
+| CA-2 | `aplic./ingresar.pg.test.ts` («CA-2 · sin enumeración»: mismo cuerpo, sin cookie), `aplic./contrasenas.pg.test.ts` («sin hash cuesta lo mismo que con hash», mediana ≥ 50 %), `aplic./enlaces.pg.test.ts` (sin contraseña hasta usar el enlace); ocultos EO-4 (tiempos y cuerpos) |
+| CA-3 | `aplic./ingresar.pg.test.ts` («CA-3 · suspendidos»: Beto suspendido y T1 suspendida, con la correcta → `ACCESO_SUSPENDIDO` sin cookie; con la errada, la de CA-2) |
+| CA-4 | `aplic./ingresar.pg.test.ts` («CA-4 · solo el SHA-256 del token en la base»), `api/ingreso-cookie.pg.test.ts` («CA-4: la base solo guarda el SHA-256»; el valor guardado como cookie → 401), `db/acceso-politicas.pg.test.ts` («CA-4 a nivel de base: el token no se guarda»); E2E (prueba 5: en la base solo el hash del token del navegador); EO-5 (el hash usado como token) |
+| CA-5 | `aplic./sesiones.pg.test.ts` («validarSesion (CA-5)»: sin cookie, carácter cambiado, otro formato, tras `salir`; mismo cuerpo), `api/ingreso-cookie.pg.test.ts` («CA-5: sesion»: borra la cookie); EO-5 |
+| CA-6 | `aplic./sesiones.pg.test.ts` («CA-6 · la sesión cae en la petición siguiente, por cada vía»), `api/sesion-vias.pg.test.ts` («CA-6 · la sesión cae en la petición siguiente»: las seis vías (a) a (f) por HTTP, `sesion` y `usuarios.listar`; filas de `sesiones` borradas en (a), (b), (d), (e)), `aisl./co-09.pg.test.ts` («CA-6 · enPublico»); `api/ronda2.adv2.pg.test.ts`; ocultos EO-1 (todas las vías por cualquier ruta) |
+| CA-7 | `aplic./sesiones.pg.test.ts` («CA-7 · vigencia por rol (PA-2)») y `aplic./politica-sesion.pg.test.ts`; `api/sesion-vigencia.pg.test.ts` («CA-7 · vigencia de la sesión»: inactividad e ingreso + 90 días, con el `Reloj` simulado, a 1 s del límite); EO-1 |
+| CA-8 | `aplic./sesiones.pg.test.ts` («CA-8 · salir y cerrar las otras sesiones»), `api/ingreso-cookie.pg.test.ts` («CA-8: salir y cerrarOtrasSesiones»); EO-1 |
+| CA-9 | `api/origen.pg.test.ts` («CA-9 · Origin»: `https://ataque.example` y sin `Origin` → 403 `PROHIBIDO` sin cambios; `GET` sin `Origin` funciona); E2E (prueba 4: POST desde otro origen → 403 y sin cookie); EO-2, EO-5 (restablecer también exige el `Origin`) |
+| CA-10 | `aplic./contrasenas.pg.test.ts` (`hashearContrasena`: `$argon2id$`, m ≥ 19456, t ≥ 2, p = 1, hashes distintos con la misma contraseña; `exigirContrasenaFuerte`: 7 caracteres, comunes, 8 con espacios y `ñ`), `contr.` («Contrasena (PA-1, CA-10)» y «entradas de las rutas (CA-10 largo, CA-15)»: 129 caracteres → 400), `api/entrada-400.pg.test.ts` (400 sin eco, también en `ingresar`); EO-5 |
+| CA-11 | `aplic./sesiones.pg.test.ts` («CA-11 · cambiarContrasena»: actual errada → 401, correcta → cierra las demás y conserva la actual), `aplic./intentos.pg.test.ts` («cambiarContrasena cuenta como intento (CA-11)»); EO-1 (la otra sesión cae) |
+| CA-12 | `aplic./intentos.pg.test.ts` («por celular»: 5 fallos, 6.º → 429 aun con la correcta, formato `+51 987 654 321`, 15 min exactos, reinicio con ingreso correcto, celular inexistente igual; «por IP»: 30 fallos; «el intento se reserva antes de argon2»), `aplic./ip.pg.test.ts`, `api/intentos-ip.pg.test.ts` («CA-12 · intentos por IP y reinicio»: `X-Forwarded-For` ignorado sin proxy confiable, conteo que sobrevive a reiniciar la app); EO-4 |
+| CA-13 | `aplic./enlaces.pg.test.ts` («alta y activación», «lo que no vale es ENLACE_INVALIDO, idéntico»: segundo uso, 24 h + 1 s, alterado, enlace anterior a uno nuevo; «simultáneos»: exactamente uno), `aplic./tokens.pg.test.ts`, `db/acceso-tablas.pg.test.ts` («enlace de un solo uso (DELETE … RETURNING): cinco usos a la vez, una sola recibe la fila»); EO-5 (12 pruebas, con el defecto de H-T21-1 en una) |
+| CA-14 | `aplic./usuarios.pg.test.ts` («CA-14 · cupo de rol (RF-002)»: cupo lleno, suspendido ocupa, eliminado libera, altas simultáneas, `CELULAR_EN_USO` sin nombrar), `db/acceso-tablas.pg.test.ts` («altas simultáneas por enAcceso»: el cupo y el índice de celular los garantiza la base); EO-6 |
+| CA-15 | `contr.` («matriz de roles por ruta (CA-15, PA-4)»), `api/matriz-roles.pg.test.ts` («CA-15 · matriz rol × ruta», «el dueño solo administra a su vendedor», «el administrador crea y administra a todos», «nadie se suspende ni se elimina a sí mismo; el último administrador no cae»), `aplic./usuarios.pg.test.ts` («CA-15 · permisos por rol»); EO-2 (escalada) y EO-6 (último administrador) |
+| CA-16 | `aisl./http-co09.pg.test.ts` (las seis rutas con `{id}` contra un inexistente, `listar` solo de T2, `tiendaId` en la entrada), `aplic./usuarios.pg.test.ts` («CA-16 · una tienda no toca a la otra»), `db/acceso-politicas.pg.test.ts` («CA-16 a nivel de base»); EO-3 (el primer escenario tiene el defecto de H-T21-1; el segundo, «el mismo rastro al revés», pasa) |
+| CA-17 | `api/rutas-montadas.pg.test.ts` («CA-17 · el contrato declara el acceso de cada ruta»), `api/unidades-t19.pg.test.ts` («leerRutaMontada y verificarAccesoDeLasRutas (CA-17)»: sin declaración falla con su nombre), `contr.` («inventario de rutas (CA-17)»), `aisl./http-co09.pg.test.ts` («recorrido de todas las rutas del contrato (CA-17, build y arranque)»: toda ruta no pública sin sesión → 401 con el mismo cuerpo; públicas `salud`, `ingresar`, `restablecer`) |
+| CA-18 | `aisl./catalogo.pg.test.ts` («CA-18: %s existe con RLS habilitada y forzada y no está entre las globales sin RLS», una por tabla), `db/acceso-tablas.pg.test.ts` («CHECK que ata el rol con la tienda (CA-18)»: `23514`), `db/acceso-permisos.pg.test.ts` («app_tienda, app_plataforma y app_publico (CA-18)»: hash → `42501`, `app_publico` no lee nada), `db/acceso-politicas.pg.test.ts` («lectura de `usuarios` por los demás roles (CA-18)») |
+| CA-19 | `aplic./logs.pg.test.ts` («logs del acceso (CA-19)»: ingreso, fallo, bloqueo, restablecimiento y alta sin celular, contraseña, token, enlace, hash, nombre ni IP), `api/entrada-400.pg.test.ts` (el 400 de `ingresar` y `usuarios.crear` no repite celular ni contraseña), `api/unidades-t19.pg.test.ts` (filtro de errores) |
+| CA-20 | Job `mutantes` de CI 2 por paquete (T20). En verde con los umbrales reales y en rojo con `--umbral 99`, que muestra el puntaje: ver «Logs de T20» abajo. Mutantes de T19 y T21: ver el cuadro de puntajes |
+
+Ningún CA queda sin evidencia. Duda: CA-16 por HTTP (primer escenario de EO-3) y CA-13 / CA-10 en `restablecer` (EO-5) descansan en las pruebas visibles, porque esas dos pruebas ocultas fallan antes de llegar a sus últimas aserciones (H-T21-1); no hay motivo para creer que el código falle ahí, pero esas aserciones no corrieron contra él.
+
+### Lista de verificación de sesiones (ASVS 4.0.3)
+
+| Punto | CA | Evidencia |
+| --- | --- | --- |
+| V2.1.1, V2.1.2, V2.1.7 (mínimo 8, máximo 128, lista de comunes) | CA-10 | `aplic./contrasenas.pg.test.ts`, `contr.` («Contrasena (PA-1, CA-10)»), `api/entrada-400.pg.test.ts` |
+| V2.2.1 (anti-automatización) | CA-12 | `aplic./intentos.pg.test.ts`, `api/intentos-ip.pg.test.ts`, EO-4 |
+| V2.3.1, V2.5.6 (enlace aleatorio, de un solo uso, que vence) | CA-13 | `aplic./enlaces.pg.test.ts`, `aplic./tokens.pg.test.ts`, `db/acceso-tablas.pg.test.ts`, EO-5 |
+| V2.5.4 (sin cuentas compartidas ni por defecto) | n/a | Ninguna migración inserta usuarios: `grep -il "insert into.*usuarios" packages/db/migraciones/*.sql` sin resultados (salida 1); `hash_contrasena` no tiene valor por defecto y una cuenta nueva no tiene contraseña hasta usar el enlace (CA-13, `aplic./enlaces.pg.test.ts`). Las pruebas siembran usuarios inventados por SQL como admin |
+| V3.2.1 a V3.2.3 (token nuevo en cada ingreso, aleatorio, solo su hash en la base) | CA-1, CA-4 | `aplic./ingresar.pg.test.ts` (dos tokens distintos), `aplic./tokens.pg.test.ts`, `api/ingreso-cookie.pg.test.ts`, `db/acceso-politicas.pg.test.ts` |
+| V3.3.1 a V3.3.3 (cierre de sesión, vencimiento, cierre de las otras al cambiar la contraseña) | CA-7, CA-8, CA-11 | `aplic./sesiones.pg.test.ts`, `api/sesion-vigencia.pg.test.ts`, `api/sesion-vias.pg.test.ts` |
+| V3.4.1 a V3.4.4 (`Secure`, `HttpOnly`, `SameSite`, prefijo `__Host-`) | CA-1 | `api/ingreso-cookie.pg.test.ts`; E2E de Chromium (la cookie con sus cuatro atributos y sin `Domain` en el navegador real) |
+| V4.2.2 (anti-CSRF) | CA-9 | `api/origen.pg.test.ts`, E2E (prueba 4) |
+| V4.1.1 a V4.1.3, V4.2.1 (control de acceso en el servidor, mínimo privilegio, sin acceso a datos ajenos) | CA-15 a CA-17 | `api/matriz-roles.pg.test.ts`, `api/rutas-montadas.pg.test.ts`, `aisl./http-co09.pg.test.ts`, EO-2 y EO-3 |
+
+### Mutantes de `usuarios.ts` tras T19c y T20b (paso 3)
+
+`pnpm exec stryker run --mutate src/acceso/usuarios.ts --force` en `packages/aplicacion`, con la base de arriba: 194 mutantes, 186 muertos, 8 sobrevivientes, 0 sin cobertura, **95,88 %** (≥ 80 %), salida 0, 4 min 57 s. Es el mismo puntaje que dio el job completo de aplicación en T20 (96,73 % del paquete, `usuarios.ts` 95,88). Los 8 sobrevivientes son los equivalentes de T19: L66 (4: cota y guarda de la cadena de `cause`), L68 (3: `&&`, `code === '23505'`, `typeof constraint`) y L159 (`objetivo.estado === 'activo'` → `true`, antes L141, con la numeración que dejó T19c; sigue siendo equivalente porque quien actúa es otro administrador activo, así que `exigirOtroAdministrador` pasa igual). Aplicación como paquete: 96,73 % (T20); API 98,25 % y db 87,49 % (T19, sin cambios en su código); cobertura por archivo ≥ 90 % en los tres (T19, db con `acceso.ts` en la configuración desde T20b).
+
+### H-T19-2 · corregido por T19c
+
+El bloqueo mortal `40P01` en bajas simultáneas de administradores (`exigirOtroAdministrador`) quedó corregido por T19c (`5c2e633`): toda baja o reactivación toma primero, en una sola sentencia y por `id`, al objetivo y a los administradores no eliminados. Evidencia de T19c: ADV2-11 repetida 40 veces seguidas, 40 de 40 en verde (`Tests  1 passed | 14 skipped`, sin un solo 500). Evidencia de T21: `apps/api/test/ronda2.adv2.pg.test.ts` (ADV2-11) dentro de la corrida completa de la API (387 de 387, salida 0) y el oculto EO-6 «dos administradores que se suspenden entre sí a la vez: nunca quedan los dos suspendidos», en verde. La cobertura y los mutantes de `usuarios.ts` (arriba) se midieron con el código de T19c.
+
+### Logs de T4 (CI 2 con los paquetes nuevos, devops, 2026-11-30)
+
+Réplica local de los jobs de `ci-completo.yml` en un clon limpio, con `CI=true`, Postgres propio y los mismos comandos (script del devops, `scratchpad/t4/job.sh`); las pruebas aún estaban en rojo por diseño (T4 pide ver que corran y fallen por las pruebas, no por el job). Logs completos: `scratchpad/t4/log-aislamiento.txt`, `log-mutantes.txt`, `lint.txt`, `typecheck.txt`.
+
+| Job | Paso | Comando | Salida | Duración |
+| --- | --- | --- | --- | --- |
+| `aislamiento-e2e` | Instalar | `pnpm install --frozen-lockfile` | 0 | 1 s |
+| | Compilar | `pnpm --filter @regalos/db... --filter @regalos/aplicacion... --filter @regalos/api... --filter @regalos/tests-aislamiento... build` | 0 | 9 s |
+| | Usuarios y migraciones | `infra/postgres/usuarios.sh` y `pnpm --filter @regalos/db run migrar` → `migraciones.aplicadas` | 0 | 3 s |
+| | Pruebas sin base | `pnpm --filter @regalos/tests-aislamiento --filter @regalos/tests-e2e run test` | 1: `exportaciones.test.ts`, «exporta exactamente el contrato» (faltaban `enAcceso`, `crearContextoAccesoGlobal`, `contextoAccesoDeTienda` en la lista; la ajustó T5) | 2 s |
+| | `test:pg` | `pnpm --workspace-concurrency=1 --filter @regalos/db --filter @regalos/aplicacion --filter @regalos/api --filter @regalos/tests-aislamiento run test:pg` | 1: db `15 passed (15)`, `570 passed (570)`; aplicación y API «No test files found» (aún sin pruebas, salida 0); aislamiento `Test Files  1 failed \| 13 passed (14)`, `Tests  1 failed \| 193 passed (194)` (la misma prueba de exportaciones) | 46 s |
+| `mutantes` | Instalar, compilar, migrar | igual, con `@regalos/config...` | 0, 0, 0 | 1 s, 7 s, 2 s |
+| | Cobertura y mutantes | `scripts/ci-mutantes.sh ""` | 1: `@regalos/api` sin pruebas, cobertura 0 % de `acceso.controller.ts` y `acceso.guard.ts` (`ERROR: Coverage for lines (0%) does not meet global threshold (90%)`) | 1 s |
+| Local | Lint | `pnpm lint` | 0 | 2,6 s |
+| Local | Tipos | `pnpm typecheck` | 0 | 14,4 s |
+
+El job sí corría los paquetes nuevos y fallaba por falta de código y de pruebas, no por el job. Hoy (T21) esos mismos pasos dan salida 0: `test:pg` (arriba) y, para `mutantes`, la medida de T20 (abajo).
+
+### Logs de T20 (un job de mutantes por paquete y CA-20, devops, 2026-11-30)
+
+Corrida local de `scripts/ci-mutantes.sh` en un clon (`scratchpad/clon-t20`), `CI=true`, Postgres 18 propio, aplicación como paquete. Logs completos (71 KB cada uno): `scratchpad/verde-aplicacion.log` y `scratchpad/rojo-aplicacion.log`.
+
+- **Verde con los umbrales reales**: `scripts/ci-mutantes.sh "" --paquete packages/aplicacion`. Cobertura: `Test Files  13 passed (13)`, `Tests  297 passed (297)`, líneas 100 %, ramas 98,72 %. Mutantes: 532 muertos, 17 sobrevivientes, 1 sin cobertura, `Final mutation score of 96.73 is greater than or equal to break threshold 80`, `Mutantes comprobados en 1 paquete(s) de 1 con configuración.`, **`CODIGO_SALIDA=0`, `DURACION_SEG=1418`** (23 min 38 s; Stryker `Done in 22 minutes and 46 seconds`).
+- **Rojo con el umbral subido (CA-20)**: `scripts/ci-mutantes.sh "" --paquete packages/aplicacion --umbral 99`. Mismo puntaje en la tabla y luego `ERROR MutationTestReportHelper Final mutation score 96.73 under breaking threshold 99, setting exit code to 1 (failure).` y `ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL … stryker run stryker.umbral-tmp.config.mjs`; **`CODIGO_SALIDA=1`, `DURACION_SEG=1376`** (22 min 56 s; `Done in 22 minutes and 9 seconds`). El script muestra el puntaje y sale en rojo: CA-20 comprobado una vez.
+- **Prueba de arranque (dry-run) de API y db** con la configuración de T20b (`tempDirName: '../../.stryker-tmp'` en la API; H-T19-1): `scratchpad/dryrun-api.log` → `Found 8 of 79 file(s) to be mutated`, 401 mutantes, `Initial test run succeeded. Ran 387 tests in 52 seconds`, `API_CODIGO=0 SEG=54`; `scratchpad/dryrun-db.log` → 5 archivos, 905 mutantes, `Initial test run succeeded. Ran 833 tests in 56 seconds`, `DB_CODIGO=0 SEG=59`. La medida completa de cada paquete es la de T19 (aplicación 26 min, API 22 min, db 155 min con contención); los `timeout-minutes` de cada job salen de ellas × ≥ 1,5 (commit `48ae308`).
