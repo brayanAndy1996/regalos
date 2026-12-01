@@ -201,10 +201,20 @@ Cambios a la fábrica que salen del paso 11; el orquestador les da número al to
 - **Cubre**: H-36, H-32 (004, Riesgos conocidos (a)). **Depende de**: 004. **Barrera real**: las pruebas de catálogo de 004 (`tests/aislamiento`: políticas y funciones `SECURITY DEFINER`) y `comprobarSesion`; la regla es aviso temprano en el PR.
 - **Nivel D**: cambio de reglas de la fábrica; no toca datos ni código de producción.
 
-### hook-bash-sigue-cd · D
-- **Objetivo**: el hook de rol (`.claude/hooks/limites-rol.mjs`) sigue los `cd` de un mismo comando (`cd <ruta> && …`, `;`) al resolver destinos relativos; si el `cd` no se puede resolver (`$VAR`, `-`, `~`), sigue como hoy (lo respalda el CI «Rutas por rol»). Pruebas en `.claude/hooks/test/` con el caso reproducido y su inverso.
-- **Cubre**: falso positivo de 004 (reproducido en T21): con la carpeta inicial en `packages/db`, `cd <raíz> && cat >> docs/specs/004-…/resultados.md <<'EOF'` se resuelve como `packages/db/docs/specs/…` y se bloquea a tester, que sí puede escribir ese archivo; el mismo error da falsos negativos (`cd ..` y escribir en una carpeta ajena), que hoy solo ataja el CI. Con ruta absoluta o relativa a la raíz y sin `cd`, el hook lo permite. **Depende de**: 002.
-- **Nivel D**: cambio del hook; mitigación mientras tanto en `tester.md` (ruta absoluta, sin `cd` previo).
+### hook-bash-rutas · D
+- **Objetivo**: el hook de rol (`.claude/hooks/limites-rol.mjs`) resuelve bien las rutas de los subagentes: (1) sigue los `cd` de un mismo comando (`cd <ruta> && …`, `;`) al resolver destinos relativos de `sed -i`, `rm`, `mv`, `cp` y redirecciones; si el `cd` no se puede resolver (`$VAR`, `-`, `~`), sigue como hoy (lo respalda el CI «Rutas por rol»); (2) Write y Edit fuera del proyecto se permiten en el scratchpad de la sesión (hoy `relativa()` da `../..` y cuenta como «fuera de sus carpetas», H-8), igual que Bash ya permite escribir fuera del proyecto; (3) un rol puede borrar lo que dejan sus propias herramientas (`.stryker-tmp`). Pruebas en `.claude/hooks/test/` con cada caso reproducido y su inverso (el `cd ..` que hoy es falso negativo pasa a bloquearse).
+- **Cubre**: H-55 y H-58 (005), H-8 (002) y el falso positivo de 004 (T21: con la carpeta inicial en `packages/db`, `cd <raíz> && cat >> docs/specs/004-…/resultados.md` se resolvía como `packages/db/docs/…`). Reemplaza a la ficha `hook-bash-sigue-cd`. **Depende de**: 002.
+- **Nivel D**: cambio del hook. Mientras tanto, la viñeta «En Bash, rutas absolutas…» de cada `.claude/agents/<rol>.md` (rutas absolutas, sin `cd`, temporales por Bash, lo que no se puede borrar se reporta).
+
+### contrato-texto-libre-obligatorio · D
+- **Objetivo**: regla de lint propia sobre `packages/contracts/src/**` que marca `z.string()` sin `textoLibre`, `Contrasena` o un esquema de la lista de exenciones nombrada en la regla con su motivo (token, celular de `ingresar`), y `z.uuid()` fuera de `Uuid`; ejemplos `violacion/` y `correcto/`.
+- **Cubre**: H-39, H-40 y H-46 (005): ADR 0021 dice que ninguna regla automática comprueba que el texto nuevo del contrato use `textoLibre` ni que los ids usen `Uuid`. La validación (`\p{Cc}` y `\p{Cs}`, que equivale a `isWellFormed` sin exigir ES2024) ya está en el contrato. **Depende de**: 005. **Barrera real**: las pruebas del contrato con NUL, sustitutos sueltos y mayúsculas.
+- **Nivel D**: regla de la fábrica; se adelanta a la primera spec que agregue texto libre al contrato (007 o 009).
+
+### pruebas-db-puerto-propio · D
+- **Objetivo**: `packages/db/test/migrar.test.ts` (y toda prueba que arme su propia URL de Postgres) no depende de que :5432 sea el Postgres de pruebas: toma el puerto y la clave de la config de pruebas, y ante `28P01` falla con un mensaje que dice que hay otro Postgres en ese puerto.
+- **Cubre**: H-57 (005): con un Postgres local con otra contraseña en :5432, la prueba falla con `28P01` aunque el código esté bien. **Depende de**: 004. **Prioridad**: baja; no afecta a CI.
+- **Nivel D**: ajuste del arnés de pruebas.
 
 ### dev-docker-secreto-ca · D
 - **Objetivo**: `pnpm dev:docker` construye en sesiones en la nube: el compose pasa el secreto `ca` que exige el Dockerfile (o se documenta el `--secret` y el comando lo agrega solo cuando existe el bundle del proxy), sin romper el arranque en la PC del usuario sin proxy.
