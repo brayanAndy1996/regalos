@@ -66,7 +66,8 @@ jobs:
     name: Integración con Docker
     needs: cambios
     if: needs.cambios.outputs.codigo == 'true'
-    runs-on: ubuntu-latest
+    # Versión fija (T22f): `--with-deps` de Playwright depende de la versión de Ubuntu del runner, no de `ubuntu-latest`.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
