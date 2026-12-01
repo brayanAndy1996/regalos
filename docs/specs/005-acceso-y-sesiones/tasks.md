@@ -51,7 +51,7 @@
 | T22 | arquitecto | Opus · high | T21 | — | — | — | hecha: cambios pedidos (`revision.md`; H-51 a H-53) |
 | T22a | tester | Opus · high | T22 | sí | — | T22c | hecha |
 | T22b | backend | Opus · high | T22a | — | — | T22c | hecha |
-| T22e | tester | Opus · high | T22b | — | — | — | pendiente |
+| T22e | tester | Opus · high | T22b | — | — | — | hecha |
 | T22c | devops | Sonnet · medium | T22 | — | — | T22a, T22b | hecha |
 | T22d | arquitecto | Opus · high | T22e, T22c | — | — | — | pendiente |
 | T23 | devops | Sonnet · medium | T22d | — | — | — | pendiente |
