@@ -200,3 +200,16 @@ Corrida local de `scripts/ci-mutantes.sh` en un clon (`scratchpad/clon-t20`), `C
 ## T22 · Revisión final (arquitecto, 2026-12-01)
 
 Cambios pedidos: ver `revision.md` (veredicto, los seis supuestos que la spec no fijaba, desvíos aceptados y H-51 a H-53). Tareas nuevas T22a a T22d en `tasks.md`; T23 espera a T22d. Sin preguntas de negocio.
+
+## T22e · Control de `mutantes-t19` ajustado al nuevo `restablecer` (tester, 2026-12-01)
+
+Comandos (Postgres propio, `COMPOSE_PROJECT_NAME=regalos-t22e-005`, `POSTGRES_PUERTO=55522`, `ENTORNO=prueba`, migraciones con el migrador, `DATABASE_URL*` a `localhost:55522/regalos`; `docker compose -f infra/compose.dev.yml down -v` al terminar).
+
+- **Cambio**: un disparador no se dispara con un `SELECT`, y desde T22b `restablecer` solo lee `enlaces_acceso` antes de bloquear al usuario. El disparador `BEFORE DELETE` se reemplazó por `sinTablaDeEnlaces`, que renombra la tabla mientras corre la prueba y la devuelve en `finally`: cualquier consulta que la nombre falla con `relation "enlaces_acceso" does not exist`. Los 8 casos de token mal formado exigen `ENLACE_INVALIDO` con la tabla ausente (si la guarda se quitara, el `SELECT` fallaría con otro error); el control exige que un token bien formado sí falle por esa ausencia. Archivo: `packages/aplicacion/test/acceso/mutantes-t19.pg.test.ts`.
+- `pnpm --filter @regalos/aplicacion test:pg` (dos corridas): `Test Files  14 passed (14)`, `Tests  300 passed (300)`.
+- `pnpm exec stryker run --mutate src/acceso/restablecer.ts --force` en `packages/aplicacion`: **100 %** (26 muertos, 0 sobrevivientes, 0 sin cobertura), `Final mutation score of 100.00 is greater than or equal to break threshold 80`, 5 min 18 s. Cobertura de `restablecer.ts` con la suite pg: líneas 100 %, ramas 100 % (8/8).
+- `pnpm --filter @regalos/aplicacion typecheck` y `eslint` del archivo: salida 0.
+
+Puntajes finales de los 4 archivos de T22b: `datos.ts` **100 %**, `sesiones.ts` **100 %**, `usuarios.ts` **95,88 %**, `restablecer.ts` **100 %**.
+
+H-51 (interbloqueos de `restablecer` y `generarEnlace`): **corregido por T22b (código) y T22e (prueba de mutantes)**; falta solo la revisión de T22d.

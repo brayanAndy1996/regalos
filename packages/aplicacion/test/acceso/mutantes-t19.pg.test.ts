@@ -106,6 +106,21 @@ describe.skipIf(!conBase)('acceso · intentos, logs y gestión (T19)', () => {
     }
   }
 
+  /**
+   * Quita de la vista la tabla `enlaces_acceso` (la renombra) y la devuelve siempre al terminar: cualquier consulta que la
+   * nombre, aunque sea un `SELECT`, falla con `relation "enlaces_acceso" does not exist`. Los disparadores no se disparan
+   * con un `SELECT`, y desde T22b `restablecer` solo lee la tabla antes de bloquear al usuario (T22e).
+   */
+  async function sinTablaDeEnlaces<T>(fn: () => Promise<T>): Promise<T> {
+    await sql('ALTER TABLE public.enlaces_acceso RENAME TO enlaces_acceso_t22e');
+    try {
+      return await fn();
+    } finally {
+      await sql('ALTER TABLE public.enlaces_acceso_t22e RENAME TO enlaces_acceso');
+    }
+  }
+  const TABLA_DE_ENLACES_AUSENTE = 'relation "enlaces_acceso" does not exist';
+
   const SE_TOCO = 'se tocó la tabla';
   const TOCAR = `RAISE EXCEPTION '${SE_TOCO}';`;
 
@@ -265,19 +280,19 @@ describe.skipIf(!conBase)('acceso · intentos, logs y gestión (T19)', () => {
     it.each(['', 'abc', 'a'.repeat(42), 'a'.repeat(44), `${'a'.repeat(42)}!`, `${'a'.repeat(42)}=`, ' '.repeat(43), 'ñ'.repeat(43)])(
       'un token mal formado («%s») se rechaza sin tocar la tabla de enlaces',
       async (token) => {
-        await conDisparador('enlaces_acceso', 'DELETE', 'STATEMENT', TOCAR, async () => {
+        await sinTablaDeEnlaces(async () => {
           expect(await errorDe(restablecer(e.deps, { token, nueva: NUEVA }))).toMatchObject({ code: 'ENLACE_INVALIDO', status: 400 });
         });
       },
     );
 
-    it('(control) un token bien formado sí llega a la tabla de enlaces', async () => {
-      await conDisparador('enlaces_acceso', 'DELETE', 'STATEMENT', TOCAR, async () => {
+    it('(control) un token bien formado sí llega a la tabla de enlaces (aunque solo la lea)', async () => {
+      await sinTablaDeEnlaces(async () => {
         const error = await restablecer(e.deps, { token: 'a'.repeat(43), nueva: NUEVA }).then(
           () => undefined,
           (x: unknown) => x,
         );
-        expect(causaContiene(error, SE_TOCO)).toBe(true);
+        expect(causaContiene(error, TABLA_DE_ENLACES_AUSENTE)).toBe(true);
       });
     });
   });
