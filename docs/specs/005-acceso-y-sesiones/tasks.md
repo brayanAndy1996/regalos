@@ -54,7 +54,7 @@
 | T22e | tester | Opus · high | T22b | — | — | — | hecha |
 | T22c | devops | Sonnet · medium | T22 | — | — | T22a, T22b | hecha |
 | T22d | arquitecto | Opus · high | T22e, T22c | — | — | — | hecha: código aprobado; CI con T22f (`revision.md`) |
-| T22f | devops | Sonnet · medium | T22d | — | — | — | pendiente |
+| T22f | devops | Sonnet · medium | T22d | — | — | — | hecha: `integracion-docker` (timeout 25 y Chromium con `--with-deps`) se mide en el runner del PR |
 | T23 | devops | Sonnet · medium | T22f | — | — | — | pendiente |
 | T24 | arquitecto | Opus · high | T23 | — | — | — | pendiente |
 
