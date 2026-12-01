@@ -14,8 +14,9 @@ flujo="${1:-.github/workflows/ci-completo.yml}"
 mapfile -t configs < <({ ls packages/*/stryker.config.mjs apps/*/stryker.config.mjs 2>/dev/null || true; } | xargs -r -n1 dirname | sort)
 
 # Filas de la matriz: solo dentro del job `mutantes` (desde su cabecera hasta el siguiente job de primer nivel).
+# Las líneas comentadas (`# - { … paquete: … }`) no cuentan: una fila apagada no es una fila (H-52, T22f).
 mapfile -t filas < <(awk '/^  mutantes:/{on=1; next} /^  [a-z-]+:$/{on=0} on' "$flujo" \
-  | grep -oE 'paquete: [^,} ]+' | sed 's/^paquete: //' | sort)
+  | grep -vE '^[[:space:]]*#' | grep -oE 'paquete: [^,} ]+' | sed 's/^paquete: //' | sort)
 
 if [ "${#filas[@]}" -eq 0 ]; then
   echo "::error::El job mutantes de $flujo no tiene filas con «paquete:»."; exit 1
