@@ -8,7 +8,7 @@ Una línea por spec; el detalle va en su `cierre.md`. Estados: borrador → apro
 | 002-bash-por-rol | D | hecha | — | Fusionada a main por el PR #2. Hook sobre Bash y check «Rutas por rol»; todo commit lleva trailer `Rol:`. Sigue 003-config-y-logger (A) |
 | 003-config-y-logger | A | hecha | — | Fusionada a main por el PR #3. Config validada y logger con campos permitidos; 40 ocultos, mutantes 97,47 %. Sigue 004-aislamiento-tiendas (A) |
 | 004-aislamiento-tiendas | A | hecha | — | Fusionada a main por el PR #4. Envoltorios, RLS y cola por tienda; 75 ocultos, mutantes de db 89,09 %, 2 rondas adversariales. Sigue 005-acceso-y-sesiones (A) |
-| 005-acceso-y-sesiones | A | en curso | T22 (revisión final del arquitecto) | Aprobada por el usuario el 2026-11-30 con A en las 5 preguntas y tope de 90 días para todos los roles. Plan y 24 tareas listos; ADR 0020 |
+| 005-acceso-y-sesiones | A | en curso | T22a (prueba roja) y T22c (CI) | Aprobada por el usuario el 2026-11-30 con A en las 5 preguntas y tope de 90 días para todos los roles. Plan y 24 tareas listos; ADR 0020 |
 | 006-dinero-y-envio | A | pendiente | — | Puede ir en paralelo con 004–005 |
 | 007-tiendas-y-terminos | C | pendiente | — | Inicia el seed; hito H1 |
 | 008-config-plataforma | C | pendiente | — | — |
