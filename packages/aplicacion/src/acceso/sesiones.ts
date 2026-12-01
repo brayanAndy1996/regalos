@@ -1,24 +1,26 @@
 import { sql } from 'drizzle-orm';
 import { errorConNombre } from '@regalos/contracts';
 import { exigirContrasenaFuerte, hashearContrasena, verificarContrasena } from './contrasenas.js';
-import { enGlobal, filas, marca } from './datos.js';
+import { bloquearUsuario, enGlobal, filas, marca } from './datos.js';
 import { LIMITE_POR_CELULAR, claveDeCelular, reiniciarConteo, reservarIntento } from './intentos.js';
 import type { ActorAcceso, DepsAcceso } from './tipos.js';
 
 /** Cierra la sesión actual (solo la del propio actor). */
 export async function salir(deps: DepsAcceso, actor: ActorAcceso): Promise<void> {
   void deps;
-  await enGlobal((tx) =>
-    tx.execute(sql`DELETE FROM sesiones WHERE id = ${actor.sesionId} AND usuario_id = ${actor.usuario.id}`),
-  );
+  await enGlobal(async (tx) => {
+    await bloquearUsuario(tx, actor.usuario.id);
+    await tx.execute(sql`DELETE FROM sesiones WHERE id = ${actor.sesionId} AND usuario_id = ${actor.usuario.id}`);
+  });
 }
 
 /** Cierra todas las sesiones del usuario menos la actual. */
 export async function cerrarOtrasSesiones(deps: DepsAcceso, actor: ActorAcceso): Promise<void> {
   void deps;
-  await enGlobal((tx) =>
-    tx.execute(sql`DELETE FROM sesiones WHERE usuario_id = ${actor.usuario.id} AND id <> ${actor.sesionId}`),
-  );
+  await enGlobal(async (tx) => {
+    await bloquearUsuario(tx, actor.usuario.id);
+    await tx.execute(sql`DELETE FROM sesiones WHERE usuario_id = ${actor.usuario.id} AND id <> ${actor.sesionId}`);
+  });
 }
 
 type FilaPropia = { celular: string; hash_contrasena: string | null };

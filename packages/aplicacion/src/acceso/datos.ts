@@ -44,6 +44,25 @@ export function aUsuario(fila: FilaUsuario): Usuario {
   };
 }
 
+/**
+ * ORDEN ÚNICO DE CANDADOS DEL ACCESO (H-51, que sigue a H-42, H-43 y H-48). Toda transacción que toque las sesiones, los
+ * enlaces o los intentos de un usuario toma PRIMERO la fila de ese usuario en `usuarios` (`FOR UPDATE`, o `FOR SHARE` en
+ * `ingresar`, que solo crea una sesión) y recién después sus sesiones, enlaces e intentos (y, entre los intentos, la IP
+ * antes que el celular). Quien ya sostiene la fila del usuario solo espera filas que otras transacciones sueltan sin esperar
+ * al usuario, así que no hay ciclo posible. Dos reglas lo completan:
+ *  - Las bajas y reactivaciones toman, además, a todos los administradores con el objetivo, por `id`
+ *    (`bloquearObjetivoYAdministradores`, en `usuarios.ts`).
+ *  - Una transacción que sostiene filas de `intentos_ingreso` sin haber tomado al usuario (el paso 1 de `ingresar` y de
+ *    `cambiarContrasena`) lo lee sin candado y nunca lo pide después. `validarSesion` solo actualiza una fila de sesión y
+ *    lee al usuario sin candado.
+ * El candado se toma antes de comprobar el estado: la comprobación vale mientras la transacción lo sostiene, y si una baja
+ * ganó antes, se ve `eliminado` y la operación termina con su error con nombre (no se crean enlaces para eliminados).
+ * Lo que se calcula con argon2 va fuera de la transacción y, al volver, se comprueba otra vez con el candado tomado.
+ */
+export async function bloquearUsuario(tx: Tx, id: string): Promise<void> {
+  await filas(tx, sql`SELECT id FROM usuarios WHERE id = ${id}::uuid AND estado <> 'eliminado' FOR UPDATE`);
+}
+
 /** Un usuario no eliminado por su id (en alcance de tienda, la RLS deja ver solo a los de la tienda). */
 export async function buscarUsuario(tx: Tx, id: string): Promise<FilaUsuario | undefined> {
   const [fila] = await filas<FilaUsuario>(

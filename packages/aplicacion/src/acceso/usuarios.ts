@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { errorConNombre, esRolDeTienda, type Rol, type Usuario } from '@regalos/contracts';
 import { contextoAccesoDeTienda, crearContextoAccesoGlobal, enAcceso, type ContextoAcceso, type Tx } from '@regalos/db';
-import { aUsuario, buscarUsuario, emitirEnlace, filas, marca, type FilaUsuario } from './datos.js';
+import { aUsuario, bloquearUsuario, buscarUsuario, emitirEnlace, filas, marca, type FilaUsuario } from './datos.js';
 import type { ActorAcceso, DepsAcceso } from './tipos.js';
 
 const COLUMNAS = sql`id, nombre, rol, tienda_id, celular, estado, hash_contrasena IS NOT NULL AS tiene_contrasena`;
@@ -126,6 +126,7 @@ const ESTADO_DE: Record<Accion, 'suspendido' | 'activo' | 'eliminado'> = {
  * con el `UPDATE`, en sentido contrario a otra que ya sostiene a otro administrador y espera a este (40P01). Así, quien
  * sostiene un candado de esa lista solo espera candados mayores, y dos bajas simultáneas se serializan sin ciclo.
  * Con esto, dos bajas simultáneas tampoco dejan la plataforma sin administrador activo.
+ * Es el caso particular del orden único de candados del acceso (ver `bloquearUsuario`, en `datos.ts`): el usuario primero.
  */
 async function bloquearObjetivoYAdministradores(tx: Tx, id: string): Promise<void> {
   await filas(
@@ -194,6 +195,8 @@ export async function generarEnlace(
   const alcance = alcanceDe(actor);
   const ahora = deps.reloj.ahora();
   const enlace = await enAcceso(alcance, async (tx) => {
+    // El objetivo se toma antes de borrar o crear enlaces y se comprueba ya con el candado: si una baja ganó, es `NO_ENCONTRADO`.
+    await bloquearUsuario(tx, id);
     const objetivo = await buscarGestionable(tx, actor, id);
     return emitirEnlace(tx, deps, id, objetivo.tiene_contrasena ? 'restablecimiento' : 'activacion', ahora);
   });
@@ -205,6 +208,7 @@ export async function cerrarSesionesDeUsuario(deps: DepsAcceso, actor: ActorAcce
   void deps;
   const alcance = alcanceDe(actor);
   await enAcceso(alcance, async (tx) => {
+    await bloquearUsuario(tx, id);
     await buscarGestionable(tx, actor, id);
     await tx.execute(sql`DELETE FROM sesiones WHERE usuario_id = ${id}`);
   });
