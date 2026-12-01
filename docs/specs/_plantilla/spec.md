@@ -26,6 +26,7 @@ Resultado → **?**: qué pruebas exige el nivel (ver `docs/04-metodologia.md` �
 <!-- Un filtro de datos debe seguir siendo útil para operar: un CA con el caso real, p. ej. el error de pg envuelto por Drizzle (003, H-13). -->
 <!-- Cuando la regla sea de seguridad, escribe el CA para cada punto de entrada (importar y llamar, build y arranque), no solo para el primero (003, H-19). -->
 <!-- Si la spec agrega una regla de texto (semgrep, lint) para una garantía de seguridad, agrega también el CA de su barrera real: una prueba del catálogo o del valor ya armado que falla aunque la regla se evada (004, H-27, H-32). Si el nivel exige un umbral en CI (cobertura, mutantes), un CA dice que el job corrió de verdad y salió en rojo al romperlo (004, H-23). -->
+<!-- Si (4) es sí: un CA por cada par de acciones que pueden correr a la vez sobre el mismo recurso (dos ingresos, baja y restablecimiento, dos bajas cruzadas), con el resultado esperado y «nunca 500»; la ronda 1 no probó ingresos correctos simultáneos y el interbloqueo llegó a la ronda 2 (005, H-43, H-48, H-51). -->
 
 - **CA-1**: Dado …, cuando …, entonces … (verificable, con valores exactos: céntimos, horas de Lima, códigos HTTP)
 

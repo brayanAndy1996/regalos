@@ -210,7 +210,7 @@ Cada funcionalidad vive en `docs/specs/NNN-nombre/`.
 
 1. **Contrato**: si hay trabajo en paralelo, el arquitecto commitea primero los tipos o esquemas en el paquete de contratos. Inventar un endpoint no compila.
 2. **Rojo**: el tester escribe las pruebas desde los criterios y confirma que fallan por la razón esperada. Commit `test(NNN): …, en rojo`.
-3. **Escenarios ocultos (solo A)**: el tester escribe de 3 a 6 escenarios en `docs/specs/NNN/holdout/`, empezando por los casos de oro. Ninguna tarea de implementación los lista y el hook impide leerlos.
+3. **Escenarios ocultos (solo A)**: el tester escribe de 3 a 6 escenarios en `docs/specs/NNN/holdout/`, empezando por los casos de oro. Ninguna tarea de implementación los lista y el hook impide leerlos. Antes de congelarlos, el tester los corre contra el contrato y los esqueletos (fallan por la razón esperada) y revisa cada uno contra todos los CA que tocan los mismos datos; las aserciones de texto comparan entre casos, no prohíben palabras sueltas (004/T18 y 005/T21: 6 ocultos defectuosos en dos specs, H-50).
 4. **Verde**: quien implementa escribe el código mínimo que pasa las pruebas visibles. No se escribe código que ninguna prueba exija.
 5. **Refactor** con las pruebas en verde.
 6. **Verificación**: si los escenarios ocultos fallan con las visibles en verde, es un hallazgo de **sobreajuste**. Se corrige el código y se revisa por qué los criterios no lo exigían.
@@ -235,6 +235,7 @@ Un agente distinto al que implementó intenta romper el código. Cada prueba que
 - **Presupuesto**: 1 ronda de unas 15 pruebas. La 2.ª ronda solo si la 1.ª deja hallazgos medios o altos; nunca más de 2.
 - **Ajuste por métricas**: si 3 specs A seguidas de un módulo cierran la ronda 1 sin hallazgos medios o altos, ese módulo baja a 10 pruebas.
 - El catálogo `ATAQUES.md` es vivo: el paso 11 le agrega cada ataque que funcionó y no estaba.
+- **Concurrencia**: el adversario cruza cada par de escrituras sobre la misma fila forzando el cruce y lo repite ≥ 40 veces; la ronda 2 prueba la clase de cada hallazgo de la ronda 1 en todo el módulo, y quien corrige la busca igual (005, H-42, H-51).
 
 Puntos de partida para el catálogo (se adaptan en el paso 0.2): montos en cero, negativos, redondeos en el límite y redondeos que se acumulan; cambio de identificadores de otro cliente en la URL y el cuerpo; usuario desactivado con sesión viva; secretos en logs y errores; caracteres especiales y saltos de línea en archivos exportados; XML y Excel maliciosos (XXE, fórmulas, inyección CSV); trabajos concurrentes sobre el mismo recurso; un proceso que muere a mitad del trabajo.
 
@@ -265,7 +266,7 @@ Toda convención crítica que se pueda comprobar por máquina se comprueba por m
 | Tester y adversario no tocan producción | El mismo hook | Al instante |
 | Cada commit solo toca las rutas de su rol | Check de CI «Rutas por rol»: lee el trailer `Rol: <rol>` (exactamente uno por commit) y evalúa cada ruta tocada con la misma tabla del hook; `Rol: usuario` omite el control y queda listado en el resumen del job | CI nivel 1 |
 
-El hook lee el texto del comando y no es un límite de seguridad: no ve `node -e` ni `sh -c '…'`. Esas escrituras las atrapa el check de CI; esas lecturas, nadie. `disallowedTools` de un agente quita herramientas enteras, no comandos; por eso solo se usa para `PowerShell` y `Monitor`. En Windows nativo se exige Git Bash.
+El hook lee el texto del comando y no es un límite de seguridad: no ve `node -e` ni `sh -c '…'`. Esas escrituras las atrapa el check de CI; esas lecturas, nadie. `disallowedTools` de un agente quita herramientas enteras, no comandos; por eso solo se usa para `PowerShell` y `Monitor`. En Windows nativo se exige Git Bash. El hook resuelve las rutas desde la carpeta inicial y no sigue un `cd` del mismo comando, y bloquea Write y Edit fuera del proyecto (también el scratchpad): los roles usan rutas absolutas y temporales por Bash hasta la spec D `hook-bash-rutas` (005, H-55).
 | Frontend no inventa endpoints | Cliente generado desde los contratos | Compilación |
 | Integraciones externas en mock por defecto | Prueba que arranca la app sin credenciales externas | CI nivel 1 |
 | **[Regalos]** Todo envío de WhatsApp pasa por `enviarWhatsApp()` (revisa contador mensual, ventana de 24 h e interruptor del bot) | Regla de lint que prohíbe usar el cliente de la API de Meta fuera del envoltorio | CI nivel 1 |
@@ -326,7 +327,7 @@ Devops (Haiku) llena estos campos en `cierre.md` y agrega una fila a `METRICAS.m
 | 2 · Completo | Aislamiento entre clientes, cobertura completa, integración con base de datos, E2E web, **E2E móvil con Maestro [Regalos]**, escenarios ocultos, en jobs paralelos | Pull request, push a `main`, a mano | ≤ 30 min |
 | 2 · Mutantes | Mutation testing incremental sobre los archivos que tocó una spec A | Pull request de specs A | En paralelo |
 
-- El CI liviano corre en todo push, también de solo documentación; en ese caso solo trabaja «Rutas por rol» (≤ 1 min) y se salta el job pesado (ADR 0017). Todo commit lleva el trailer `Rol: <rol>`, uno por commit; los commits del usuario llevan `Rol: usuario` y el job los lista. `Rol:` va en el último párrafo del mensaje, junto a `Co-Authored-By:` y sin línea en blanco entre ellos: si no, git no lo lee como trailer; se comprueba con `git log -1 --format='%(trailers:key=Rol,valueonly)'` (004). Un segundo push a la misma rama cancela la corrida anterior (salvo en `main`).
+- El CI liviano corre en todo push, también de solo documentación; en ese caso solo trabaja «Rutas por rol» (≤ 1 min) y se salta el job pesado (ADR 0017). Todo commit lleva el trailer `Rol: <rol>`, uno por commit; los commits del usuario llevan `Rol: usuario` y el job los lista. `Rol:` va en el último párrafo del mensaje, junto a `Co-Authored-By:` y `Claude-Session:` (copiadas letra por letra del aviso de atribución de la sesión) y sin línea en blanco entre ellos: si no, git no lo lee como trailer; se comprueba con `git log -1 --format='%(trailers:key=Rol,valueonly)'` (004; 005, H-59). Antes de cada commit se relee el mensaje contra el diff final (H-61); con `git commit --only`, un archivo nuevo necesita antes `git add -N` (H-56). Un segundo push a la misma rama cancela la corrida anterior (salvo en `main`).
 - Flujo: rama `spec/NNN-nombre` → pull request a `main` → CI completo en verde → fusión.
 
 **Definición de hecho común a todos los niveles**: criterios de aceptación con evidencia en `resultados.md`, `tasks.md` actualizado, ningún secreto en código ni logs, CI en verde y métricas llenas en `cierre.md`. Cada nivel suma lo de su fila en Niveles de riesgo.
@@ -387,6 +388,8 @@ Preguntas 1–4: sí/no con una línea de justificación cada una.
 ## Contratos (tipos, endpoints, tablas)
 ## Decisiones y alternativas descartadas
 ## Riesgos
+## Orden de candados
+Si una transacción bloquea dos o más filas: el único orden en que se toman.
 ## Checklist de la fábrica
 - [ ] ¿Toca datos de otro cliente? → aislamiento y su prueba
 - [ ] ¿Toca dinero o cálculos legales? → tipo correcto y casos de oro
