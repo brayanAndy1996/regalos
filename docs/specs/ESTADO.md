@@ -9,6 +9,7 @@ Una línea por spec; el detalle va en su `cierre.md`. Estados: borrador → apro
 | 003-config-y-logger | A | hecha | — | Fusionada a main por el PR #3. Config validada y logger con campos permitidos; 40 ocultos, mutantes 97,47 %. Sigue 004-aislamiento-tiendas (A) |
 | 004-aislamiento-tiendas | A | hecha | — | Fusionada a main por el PR #4. Envoltorios, RLS y cola por tienda; 75 ocultos, mutantes de db 89,09 %, 2 rondas adversariales. Sigue 005-acceso-y-sesiones (A) |
 | 005-acceso-y-sesiones | A | hecha | — | Fusionada a main por el PR #6. Acceso, sesiones y cookie; 65 ocultos, mutantes db 87,49 %, 2 rondas adversariales. Sigue 006-dinero-y-envio (A) |
+| 028-tiempos-ci-y-ocultos | D | borrador | — | Pendiente de aprobación. Parar la línea tras 005: guardas de CI para timeouts sin medida y ocultos sin fila EO ↔ CA. Va antes de 006 |
 | 006-dinero-y-envio | A | pendiente | — | Puede ir en paralelo con 004–005 |
 | 007-tiendas-y-terminos | C | pendiente | — | Inicia el seed; hito H1 |
 | 008-config-plataforma | C | pendiente | — | — |
