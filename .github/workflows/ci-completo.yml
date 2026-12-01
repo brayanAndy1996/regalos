@@ -58,6 +58,9 @@ jobs:
           fi
           otros=$(git diff --name-only "$base" HEAD | grep -vE '^(docs/|\.claude/skills/)|\.md$' || true)
           if [ -n "$otros" ]; then echo "codigo=true" >> "$GITHUB_OUTPUT"; else echo "codigo=false" >> "$GITHUB_OUTPUT"; fi
+      # Siempre (también en docs): cada stryker.config.mjs de apps/* y packages/* debe tener su fila en `mutantes` (H-52).
+      - name: Matriz de mutantes completa
+        run: scripts/ci-matriz-mutantes.sh
 
   integracion-docker:
     name: Integración con Docker
@@ -69,11 +72,14 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Levantar el entorno completo
+        # La clave del superusuario de la pila es la de CI (la E2E la usa para sembrar y limpiar la base).
+        env:
+          POSTGRES_PASSWORD: ${{ env.PG_CLAVE_ADMIN }}
         run: docker compose -f infra/compose.dev.yml up --build -d
 
       - name: Esperar a que la API esté sana
         run: |
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             if curl -fsS http://localhost:3000/api/salud >/dev/null 2>&1; then exit 0; fi
             sleep 5
           done
@@ -87,7 +93,7 @@ jobs:
 
       - name: Comprobar panel y marketplace
         run: |
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             curl -fsS http://localhost:3001 | grep -q "Sistema en línea" && curl -fsS http://localhost:3002 | grep -q "Sistema en línea" && ok=1 && break
             sleep 4
           done
@@ -104,6 +110,28 @@ jobs:
           usuarios=$(docker compose -f infra/compose.dev.yml exec -T postgres psql -U regalos -d regalos -Atc "select rolname from pg_roles where rolname in ('regalos_app','regalos_migrador','regalos_cola') order by 1")
           echo "$usuarios"
           [ "$(echo "$usuarios" | wc -l)" = "3" ]
+
+      # E2E de la cookie de acceso (tests/e2e, Playwright en Chromium) contra el panel de esta pila (H-53).
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+      - name: Compilar lo que usa la E2E
+        run: pnpm --filter @regalos/db... --filter @regalos/aplicacion... --filter @regalos/api... --filter @regalos/tests-aislamiento... build
+      - name: Instalar Chromium de Playwright
+        run: pnpm --filter @regalos/tests-e2e exec playwright install --with-deps chromium
+      - name: E2E de la cookie de acceso (test:e2e)
+        # Las URL apuntan a la pila de compose (puerto 5432 publicado); los usuarios los creó compose al iniciar.
+        env:
+          ENTORNO: prueba
+          DATABASE_URL: postgres://regalos_app:${{ env.REGALOS_CLAVE_APP }}@localhost:5432/${{ env.PG_BASE }}
+          DATABASE_URL_COLA: postgres://regalos_cola:${{ env.REGALOS_CLAVE_COLA }}@localhost:5432/${{ env.PG_BASE }}
+          DATABASE_URL_MIGRADOR: postgres://regalos_migrador:${{ env.REGALOS_CLAVE_MIGRADOR }}@localhost:5432/${{ env.PG_BASE }}
+          DATABASE_URL_ADMIN: postgres://${{ env.PG_ADMIN }}:${{ env.PG_CLAVE_ADMIN }}@localhost:5432/${{ env.PG_BASE }}
+        run: pnpm --filter @regalos/tests-e2e run test:e2e
 
       - name: Mostrar logs si falló
         if: failure()
@@ -149,7 +177,8 @@ jobs:
         run: pnpm --filter @regalos/db... --filter @regalos/aplicacion... --filter @regalos/api... --filter @regalos/tests-aislamiento... build
       - name: Usuarios y migraciones de Postgres
         uses: ./.github/actions/preparar-postgres
-      # Sin base: pruebas de siempre. tests/e2e aún no tiene pruebas (--passWithNoTests).
+      # Sin base: pruebas de siempre. La E2E de Chromium (tests/e2e, cookie de acceso) corre en integracion-docker,
+      # contra la pila de compose; aquí vitest no toca *.spec.ts.
       - name: Pruebas de aislamiento y E2E (sin base)
         run: pnpm --filter @regalos/tests-aislamiento --filter @regalos/tests-e2e run test
       # Con Postgres 18 real, un paquete tras otro (comparten la base): envoltorios de packages/db, aplicación,
@@ -165,6 +194,7 @@ jobs:
     runs-on: ubuntu-latest
     # Un job por paquete, cada uno con su Postgres. timeout = tiempo medido × 1,5 (T19, CI 2 en 4 vCPU compartidas):
     # aplicación 25,8 min → 40; API 21,6 min → 35; db 155,2 min → 240 (bajo el límite de 6 h de GitHub).
+    # config 1,4 min (script con CI=true, T22c) → 10: el margen cubre instalar y compilar el job, que no entra en el script.
     strategy:
       fail-fast: false
       matrix:
@@ -172,6 +202,7 @@ jobs:
           - { etiqueta: aplicación, paquete: packages/aplicacion, timeout: 40 }
           - { etiqueta: API, paquete: apps/api, timeout: 35 }
           - { etiqueta: db, paquete: packages/db, timeout: 240 }
+          - { etiqueta: config, paquete: packages/config, timeout: 10 }
     timeout-minutes: ${{ matrix.timeout }}
     env:
       # Igual que aislamiento-e2e: la API de 005 lee PANEL_URL al arrancar sus pruebas de Postgres.
