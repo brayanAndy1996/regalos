@@ -48,8 +48,12 @@
 | T20 | devops | Sonnet · medium | T19, T19c | — | — | — | hecha |
 | T20b | backend | Sonnet · medium | T20 | — | — | — | hecha |
 | T21 | tester | Opus · high | T20 | — | — | — | hecha |
-| T22 | arquitecto | Opus · high | T21 | — | — | — | pendiente |
-| T23 | devops | Sonnet · medium | T22 | — | — | — | pendiente |
+| T22 | arquitecto | Opus · high | T21 | — | — | — | hecha: cambios pedidos (`revision.md`; H-51 a H-53) |
+| T22a | tester | Opus · high | T22 | sí | — | T22c | pendiente |
+| T22b | backend | Opus · high | T22a | — | — | T22c | pendiente |
+| T22c | devops | Sonnet · medium | T22 | — | — | T22a, T22b | pendiente |
+| T22d | arquitecto | Opus · high | T22b, T22c | — | — | — | pendiente |
+| T23 | devops | Sonnet · medium | T22d | — | — | — | pendiente |
 | T24 | arquitecto | Opus · high | T23 | — | — | — | pendiente |
 
 T5 a T9 van en paralelo: cada una escribe en carpetas de prueba distintas (T5 `packages/db/test` y `tests/aislamiento/test/{catalogo,roles}*`; T6 `packages/aplicacion/test`; T7 `apps/api/test`; T8 `tests/aislamiento/test/http*`, `packages/contracts/test`, `packages/config/test`, `tests/e2e`; T9 `holdout/`). T12 y T13 no comparten archivos.
@@ -282,6 +286,30 @@ Escalamientos: —
 Contexto: `spec.md`; `plan.md`; `docs/adr/0020-rol-postgres-acceso.md`; el diff de la rama contra `main`
 Hacer: revisar el cambio completo contra el plan y el ADR (permisos por columna, políticas, guard, cookie, intentos, mutantes reales en CI 2)
 Hecho cuando: aprobada, o con tareas nuevas en este archivo para lo que falte
+Escalamientos: —
+
+### T22a · Prueba roja: interbloqueos de enlaces frente a `eliminar` (tester)
+Contexto: `docs/specs/005-acceso-y-sesiones/revision.md` (H-51); `packages/aplicacion/src/acceso/{restablecer,usuarios,datos}.ts`; `packages/aplicacion/test/acceso/ayuda.ts` (`duranteCambio`, `esperarBloqueo`); `apps/api/test/ronda2.adv2.pg.test.ts` (ADV2-11, como modelo de repetición)
+Hacer: pruebas en `packages/aplicacion/test/acceso/` que fuercen el cruce, no que lo esperen al azar: (a) `restablecer` del enlace de Beto mientras Ana lo elimina; (b) `generarEnlace` de Dante sobre Beto, que ya tiene un enlace, mientras Ana lo elimina. En los dos casos, ninguna llamada termina en un error que no sea con nombre (nunca `40P01` ni 500). Si `eliminar` gana, `restablecer` da `ENLACE_INVALIDO` y no queda enlace de Beto. Si gana `restablecer`, la eliminación termina después y Beto queda eliminado, sin sesiones ni enlaces. Cada caso se repite ≥ 40 veces. Una de las dos también por HTTP en `apps/api/test/`
+Hecho cuando: las pruebas fallan hoy con `40P01` en al menos un caso (salida en el reporte) y no fallan por otra causa; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si no se puede forzar el cruce sin tocar producción, lo reporta con la prueba más cercana que consiga
+
+### T22b · Orden único de candados en el acceso (backend)
+Contexto: `revision.md` (H-51); `packages/aplicacion/src/acceso/{restablecer,usuarios,datos}.ts`; pruebas de T22a
+Hacer: toda transacción que toque sesiones, enlaces o intentos de un usuario toma primero su fila de `usuarios` (`FOR UPDATE` o `FOR NO KEY UPDATE`), igual que `cambiarEstado`. En `restablecer`: ubicar el enlace sin bloquearlo, bloquear al usuario, y recién entonces `DELETE … RETURNING` con el mismo `usuario_id`, el `UPDATE` y lo demás; se sugiere calcular argon2 fuera de la transacción, después de comprobar que el enlace vale, sin gastarlo antes. En `generarEnlace`: bloquear al objetivo (y comprobar que sigue gestionable) antes de borrar o crear enlaces. Sin cambiar el contrato, la migración ni las reglas de negocio: un enlace sigue siendo de un solo uso (dos usos simultáneos → exactamente uno) y no se gasta si algo falla. Documentar el orden en el comentario de `bloquearObjetivoYAdministradores` o en `datos.ts`
+Hecho cuando: T22a en verde repetida 40 veces (comando y salida en el reporte); `pnpm --filter @regalos/aplicacion test:pg`, `pnpm --filter @regalos/api test:pg` y `pnpm --filter @regalos/tests-aislamiento test:pg` en verde; `stryker run --mutate` de los archivos cambiados con `--force` ≥ 80 % y cobertura ≥ 90 % por archivo; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si el orden exige tocar el contrato o la migración, para y lo reporta
+
+### T22c · `packages/config` en la matriz de mutantes y E2E de la cookie en CI 2 (devops)
+Contexto: `revision.md` (H-52, H-53); `.github/workflows/ci-completo.yml` (jobs `mutantes`, `integracion-docker` y `aislamiento-e2e`); `scripts/ci-mutantes.sh`; `packages/config/stryker.config.mjs`; `tests/e2e/{package.json,playwright.config.ts,acceso-cookie.spec.ts}`
+Hacer: (1) sumar `packages/config` a la matriz de `mutantes`, con `timeout` = la duración medida en local × ≥ 1,5. (2) Una guarda que falle si algún `stryker.config.mjs` de `apps/*` o `packages/*` no tiene su fila en la matriz (matriz generada desde los archivos, o un paso que compare las dos listas), para que no vuelva a salir un paquete sin aviso. (3) Correr `test:e2e` (Chromium) en CI contra la pila de `docker compose` (sugerido: en `integracion-docker`, que ya la levanta), con `timeout-minutes` ajustado. (4) Quitar el comentario «tests/e2e aún no tiene pruebas». Sin bajar umbrales ni saltar paquetes
+Hecho cuando: corrida local de `scripts/ci-mutantes.sh "" --paquete packages/config` con `CI=true`, en verde con el umbral real (puntaje y duración en el reporte; si queda bajo 80, lo reporta y no baja el umbral); la guarda en rojo con una fila borrada y en verde con todas; `test:e2e` en verde con la pila levantada desde un clon limpio; `actionlint` sin errores; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si config queda bajo el umbral, lo reporta para una tarea del tester; si Playwright no puede correr en el runner, lo reporta con el error
+
+### T22d · Revisión de T22a a T22c (arquitecto)
+Contexto: `revision.md`; el diff de T22a a T22c
+Hacer: comprobar el orden de candados en todo el módulo de acceso (no solo en los dos casos de H-51), la guarda de la matriz y la E2E en CI; actualizar `revision.md` con el veredicto
+Hecho cuando: aprobada, o con tareas nuevas en este archivo
 Escalamientos: —
 
 ### T23 · Cierre (devops, paso 10)
