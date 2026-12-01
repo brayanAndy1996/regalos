@@ -53,8 +53,9 @@
 | T22b | backend | Opus · high | T22a | — | — | T22c | hecha |
 | T22e | tester | Opus · high | T22b | — | — | — | hecha |
 | T22c | devops | Sonnet · medium | T22 | — | — | T22a, T22b | hecha |
-| T22d | arquitecto | Opus · high | T22e, T22c | — | — | — | pendiente |
-| T23 | devops | Sonnet · medium | T22d | — | — | — | pendiente |
+| T22d | arquitecto | Opus · high | T22e, T22c | — | — | — | hecha: código aprobado; CI con T22f (`revision.md`) |
+| T22f | devops | Sonnet · medium | T22d | — | — | — | pendiente |
+| T23 | devops | Sonnet · medium | T22f | — | — | — | pendiente |
 | T24 | arquitecto | Opus · high | T23 | — | — | — | pendiente |
 
 T5 a T9 van en paralelo: cada una escribe en carpetas de prueba distintas (T5 `packages/db/test` y `tests/aislamiento/test/{catalogo,roles}*`; T6 `packages/aplicacion/test`; T7 `apps/api/test`; T8 `tests/aislamiento/test/http*`, `packages/contracts/test`, `packages/config/test`, `tests/e2e`; T9 `holdout/`). T12 y T13 no comparten archivos.
@@ -318,6 +319,12 @@ Contexto: `revision.md`; el diff de T22a a T22c
 Hacer: comprobar el orden de candados en todo el módulo de acceso (no solo en los dos casos de H-51), la guarda de la matriz y la E2E en CI; actualizar `revision.md` con el veredicto
 Hecho cuando: aprobada, o con tareas nuevas en este archivo
 Escalamientos: —
+
+### T22f · Tiempos de CI 2 medidos de nuevo y guarda sin filas comentadas (devops)
+Contexto: `revision.md` (sección «Segunda vuelta (T22d)»); `.github/workflows/ci-completo.yml` (jobs `mutantes` e `integracion-docker`); `scripts/ci-matriz-mutantes.sh`; `scripts/ci-mutantes.sh`
+Hacer: (1) volver a medir con `CI=true` y Postgres propio `scripts/ci-mutantes.sh "" --paquete packages/aplicacion` y `--paquete apps/api`: T22a, T22b y T22e sumaron pruebas de 40 repeticiones con pausas, y los 40 y 35 min salen de T19. Medir también instalar, compilar y preparar Postgres. `timeout` = (script + preparación) × ≥ 1,5, también en config. (2) Medir `integracion-docker` completo, con la pila desde un clon limpio, `playwright install --with-deps chromium` y `test:e2e`, y fijar su `timeout-minutes` con la misma regla (hoy 25, sin medir con la E2E). (3) `runs-on: ubuntu-24.04` en `integracion-docker`, para que `--with-deps` no dependa de cuándo cambie `ubuntu-latest`. (4) La guarda ignora las líneas comentadas: hoy una fila `# - { … paquete: packages/config … }` pasa como presente
+Hecho cuando: logs con comando, salida final, código de salida y duración de cada medida; la guarda en rojo con la fila de config comentada y en verde con todas; `actionlint` sin errores; `pnpm lint` y `pnpm typecheck` en verde
+Escalamientos: si aplicación o API pasan de 120 min, lo reporta antes de subir el límite; si Chromium no se instala en el contenedor, lo dice y deja el paso (3) para que T23 lo vea en el runner
 
 ### T23 · Cierre (devops, paso 10)
 Contexto: `docs/specs/_plantilla/cierre.md`; `docs/specs/METRICAS.md`; `docs/specs/ESTADO.md`

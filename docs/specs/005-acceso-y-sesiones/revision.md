@@ -4,6 +4,8 @@ Rama `claude/cool-einstein-1mqglr` en `89b5b2a`, contra `origin/main`. Leídos: 
 
 ## Veredicto
 
+(Primera vuelta, T22. El veredicto de la segunda vuelta, T22d, está al final: código aprobado, falta T22f para los tiempos de CI.)
+
 **Cambios pedidos.** El diseño cumple el plan y los ADR, pero quedan dos interbloqueos que dan 500 (H-51) y un paquete fuera de la matriz de mutantes de CI 2 (H-52). Tareas nuevas: T22a a T22d en `tasks.md`. No hay preguntas de negocio.
 
 ## Conforme al plan y a los ADR
@@ -37,7 +39,7 @@ Rama `claude/cool-einstein-1mqglr` en `89b5b2a`, contra `origin/main`. Leídos: 
 
    Las pruebas usan `fin ± 1 s`, y CA-12 prueba los 15 min exactos.
 5. **`salir` cierra solo la sesión de la cookie**: `DELETE … WHERE id = sesionId AND usuario_id = actor`. No recibe ids, así que no puede cerrar otra sesión. Después, ese token da 401 y las demás sesiones siguen (CA-8).
-6. **H-45 (ADV2-1) y H-47 (ADV2-10)**: `spec.md` los recoge en «Riesgos conocidos», y su texto coincide con el código. `ingresar` revalida con `FOR SHARE`. `cerrarSesiones` no toma la fila del usuario. La salida usa `CelularNormalizado`, por eso un celular mal guardado da 500 en `listar`. Se corrigió la línea de H-45 para incluir `cerrarOtrasSesiones`, que tiene la misma ventana sobre las sesiones propias. La corrección de H-51 no cambia H-45: `cerrarSesiones` sigue sin tomar la fila del usuario.
+6. **H-45 (ADV2-1) y H-47 (ADV2-10)**: `spec.md` los recoge en «Riesgos conocidos», y su texto coincide con el código. `ingresar` revalida con `FOR SHARE`. `cerrarSesiones` no toma la fila del usuario. La salida usa `CelularNormalizado`, por eso un celular mal guardado da 500 en `listar`. Se corrigió la línea de H-45 para incluir `cerrarOtrasSesiones`, que tiene la misma ventana sobre las sesiones propias. La corrección de H-51 achicó H-45, como se explica en la segunda vuelta: desde T22b los dos cierres toman la fila del usuario.
 
 ## Desvíos del plan que se aceptan (sin tarea)
 
@@ -60,3 +62,87 @@ Rama `claude/cool-einstein-1mqglr` en `89b5b2a`, contra `origin/main`. Leídos: 
 ## Preguntas de negocio
 
 Ninguna: los seis supuestos y los desvíos son técnicos. PA-1 a PA-5 cubren lo de negocio.
+
+## Segunda vuelta (T22d, 2026-12-01)
+
+Revisado el diff `e30ebf4..ef35a84`: T22a, T22b, T22c y T22e. Leídos completos `packages/aplicacion/src/acceso/{datos,restablecer,usuarios,sesiones,ingresar,intentos,validar-sesion}.ts`, `scripts/ci-matriz-mutantes.sh`, `ci-completo.yml`, las dos `interbloqueo-enlaces.pg.test.ts` y `mutantes-t19.pg.test.ts`. No se leyeron los escenarios ocultos.
+
+### Veredicto
+
+**Código aprobado; falta medir CI.** H-51 está corregido, y el orden de candados vale para todo el módulo, no solo para los dos casos. H-52 y H-53 están resueltos. Los `timeout` de la matriz y de `integracion-docker` ya no salen de una medida, así que la tarea nueva **T22f** (devops) los vuelve a medir. T23 empieza después de T22f, sin otra revisión del arquitecto si T22f cumple su «Hecho cuando». La decisión quedó en **ADR 0022**, con una línea en el plan. En `spec.md` se precisó el riesgo H-45 (ver abajo). Preguntas de negocio: ninguna.
+
+### (1) Orden de candados en todo el acceso (ADR 0022)
+
+Cada transacción, con lo que bloquea y en qué orden:
+
+| Ruta | Candados, en orden | Conforme |
+| --- | --- | --- |
+| `ingresar`, paso 1 | intento de la IP → intento del celular; lee al usuario **sin** candado y no lo pide después | sí (regla 4) |
+| `ingresar`, paso 3 | usuario `FOR SHARE` → IP (`devolverIntento`) → celular (`reiniciarConteo`) → `INSERT` de la sesión (fila nueva; la clave foránea pide `FOR KEY SHARE` sobre el mismo usuario, ya tomado) | sí: IP antes que celular en los dos pasos |
+| `cambiarContrasena`, paso 1 | intento del celular; lee al usuario sin candado | sí (regla 4) |
+| `cambiarContrasena`, paso 2 | usuario `FOR UPDATE` → su `UPDATE` → sesiones → celular | sí |
+| `restablecer` | `SELECT` del enlace sin candado → argon2 fuera → usuario (`bloquearUsuario`) → `DELETE … RETURNING` del enlace con el mismo `usuario_id` → `UPDATE` del usuario → sesiones → celular | sí |
+| `generarEnlace` | usuario → `buscarGestionable` → borrar enlaces viejos → `INSERT` (`FOR KEY SHARE` sobre el usuario ya tomado) | sí |
+| `cerrarSesiones`, `salir`, `cerrarOtrasSesiones` | usuario → sesiones | sí (antes no tomaban al usuario; tampoco formaban ciclo, ahora siguen la regla) |
+| `suspender`, `reactivar`, `eliminar` (T19c) | objetivo y todos los administradores no eliminados, en una sentencia `ORDER BY id` → sesiones → enlaces | sí (regla 3; la única con más de un usuario) |
+| `validarSesion` | solo su fila de `sesiones` (`UPDATE … FROM usuarios` no bloquea a `usuarios`) | sí (regla 4) |
+| `crearUsuario` | `INSERT` del usuario nuevo → enlace del mismo usuario | sí (fila propia) |
+
+Por qué no hay ciclo:
+
+- Toda transacción que espera una fila de sesiones, enlaces o intentos ya tiene a su usuario, o no tiene a ningún usuario y no lo pide después.
+- Entre usuarios distintos, solo las bajas toman varios, y en orden de `id`.
+- `ingresar` (`FOR SHARE`) y `bloquearUsuario` (`FOR UPDATE`) se serializan en el usuario. Dos `ingresar` del mismo usuario comparten el `FOR SHARE` y se ordenan en la IP y después en el celular, en el mismo orden.
+- En alcance de tienda, el `FOR UPDATE` pasa por la política de `UPDATE`, que solo admite al vendedor. Si el objetivo no es un vendedor, no se toma la fila, pero `buscarGestionable` ya da `NO_ENCONTRADO` para el dueño. Es la misma ruta que `cambiarEstado` usaba desde T10.
+
+**Un solo uso del enlace**: se mantiene. De dos `restablecer` del mismo token, el segundo espera al usuario y su `DELETE … RETURNING` no encuentra fila (`ENLACE_INVALIDO`). Si `generarEnlace` reemplazó el enlace entre el `SELECT` y la transacción, pasa lo mismo. argon2 corre antes de gastar el enlace, así que un fallo ahí no lo gasta. Lo prueban `enlaces.pg.test.ts` (12 usos a la vez, exactamente uno) y el caso «si eliminar gana» de T22a. En los casos (a) y (b) de T22a, el disparador duerme después del `DELETE` y con el usuario ya tomado. Si alguien vuelve a poner el enlace antes que el usuario, el `40P01` vuelve y la prueba queda en rojo. Es una regresión válida.
+
+**H-45 se achica** (`spec.md`, «Riesgos conocidos», precisado). Ahora `cerrarSesiones` y `cerrarOtrasSesiones` esperan al ingreso que ya pasó la revalidación y borran su sesión. Solo sobrevive la sesión de un ingreso cuya revalidación llega después del cierre, y eso equivale a un ingreso posterior. ADV2-1 sigue aceptando los dos resultados (es una caracterización), así que no cambia.
+
+### `mutantes-t19`: renombrar `enlaces_acceso` durante la prueba (T22e)
+
+Se acepta. Frente a otras pruebas concurrentes es seguro: los archivos `*.pg.test.ts` corren en serie (`fileParallelism: false`, `maxWorkers: 1`), Stryker usa `concurrency: 1`, y cada job de CI tiene su Postgres. Frente a una caída a mitad de la prueba:
+
+- El `finally` cubre los errores y los timeouts de vitest. Matar el proceso dentro de la ventana, que dura milisegundos, dejaría la tabla con otro nombre. Stryker mata un proceso solo cuando un mutante se cuelga, y con la tabla ausente toda consulta falla de inmediato, así que no se cuelga.
+- Una caída así solo afecta una base local persistente (`pnpm dev:docker`). Se ve enseguida, porque todas las pruebas de enlaces fallan con `relation "enlaces_acceso" does not exist`, y se arregla con `pnpm dev:docker:limpiar`.
+- `conDisparador` y el disparador de T22a ya tenían el mismo riesgo.
+
+Si se repite, la alternativa sin DDL es sostener `LOCK TABLE … ACCESS EXCLUSIVE` desde otra conexión y mirar si `restablecer` queda esperando. Ese candado se suelta solo al morir la conexión.
+
+### (2) Guarda de la matriz
+
+`scripts/ci-matriz-mutantes.sh` corre en `cambios`, también cuando solo cambian docs. Si falla, `verificacion-final` ve `cambios=failure` y queda en rojo. Comprobado aquí:
+
+| Flujo | Salida |
+| --- | --- |
+| el real | 0 («4 fila(s) para 4 paquete(s)») |
+| sin la fila de config | 1 (`packages/config tiene stryker.config.mjs y no tiene fila`) |
+| con una fila a `packages/dbx` | 1 (falta `packages/db` y sobra `packages/dbx`) |
+| **con la fila de config comentada** | **0**: falso verde |
+
+El último caso lo corrige T22f. Riesgo bajo: comentar una fila a propósito se ve en el diff.
+
+### (3) E2E en CI
+
+- **`--with-deps` hace falta**: el Chromium de Playwright pide bibliotecas del sistema que la imagen no garantiza. En los runners de GitHub, `sudo` no pide clave, y `install-deps` lo usa solo. El riesgo real es la versión del sistema: cuando `ubuntu-latest` cambie a una versión de Ubuntu que Playwright 1.65.1 no conozca, `install-deps` usa la lista de 24.04 y puede fallar con paquetes renombrados. Por eso T22f fija `runs-on: ubuntu-24.04` en `integracion-docker`. La descarga sale del CDN de Playwright, que los runners alcanzan. No se pudo comprobar en el contenedor: T23 lo ve en la primera corrida.
+- **El aviso de T22c sobre `notas_prueba` no bloquea**. `prepararAcceso` aplica `0001_notas_prueba.sql` como migrador antes de cualquier `TRUNCATE`. Comprobado aquí con una pila nueva (`docker compose up postgres migrador` con las claves de CI y `ENTORNO=prueba`): `notas_prueba` no existía, y `prepararAcceso` + `limpiarAcceso` pasaron en 161 ms. El `TRUNCATE` solo fallaría en `afterAll` si `prepararAcceso` ya falló antes, y entonces el error de verdad es el primero.
+- Las URL de la E2E coinciden con la pila: el `env` global del flujo pasa `REGALOS_CLAVE_*` a compose, y `POSTGRES_PASSWORD` se pasa aparte. `timeout-minutes: 25` no se volvió a medir con los pasos nuevos (instalar, compilar, Chromium, `test:e2e`) → T22f.
+
+### (4) Timeouts de la matriz
+
+| Paquete | Medido | `timeout` | Estado |
+| --- | --- | --- | --- |
+| aplicación | 25,8 min en T19 | 40 | desactualizado |
+| API | 21,6 min en T19 | 35 | desactualizado |
+| db | 155,2 min | 240 | vale: T22 no tocó db |
+| config | 1,4 min del script (T22c) | 10 | vale |
+
+Aplicación y API quedaron desactualizados porque T22a sumó 3 casos × 40 repeticiones con pausas de 0,4 s en aplicación, y 40 en la API. Con `perTest`, Stryker vuelve a correrlas por cada mutante de `restablecer`, `usuarios` y `datos` que cubren y que no muere antes. Solo `restablecer.ts` tardó 5 min 18 s (26 mutantes, T22e). Además, la preparación del job (instalar, semgrep, compilar, Postgres) no entra en ninguna medida, y con ella el margen de aplicación y API queda bajo 1,5×. En config, el 10 cubre unos 5 min de preparación con margen, pero tampoco se midió. → T22f mide de nuevo y fija los cuatro con la regla de H-37.
+
+### Hallazgos
+
+- H-51: corregido (T22b, T22e). Su cambio en la fábrica queda **parcial**: ADR 0022 ya está. El paso 11 lleva el orden a la plantilla del plan y al adversario.
+- H-52: corregido, y el cambio en la fábrica ya está: es la guarda (684c843). T22f le quita el falso verde.
+- H-53: corregido (684c843). El cambio en la fábrica sigue pendiente para el paso 11.
+- H-48: sin cambios. Va al paso 11 junto con H-51.
+- Nuevo H-54 (baja): los `timeout` de la matriz no se volvieron a medir cuando T22a sumó pruebas lentas a dos paquetes. La regla de H-37 dice cómo sacar el número, pero no cuándo volver a sacarlo.
