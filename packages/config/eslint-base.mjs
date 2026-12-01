@@ -23,6 +23,9 @@ export const ignorados = [
   '**/coverage/**',
   '**/.stryker-tmp/**',
   '**/next-env.d.ts',
+  // Spec 005 · T12c: resultados de Playwright (generados, no código).
+  'tests/e2e/test-results/**',
+  'tests/e2e/playwright-report/**',
   // Ejemplos que violan reglas a propósito (CA-5): solo los lee la prueba.
   'packages/config/semgrep/ejemplos/**',
 ];

@@ -8,12 +8,22 @@
     "test:pg": {
       "dependsOn": ["^build"],
       "cache": false,
-      "passThroughEnv": ["ENTORNO", "DATABASE_URL", "DATABASE_URL_COLA", "DATABASE_URL_MIGRADOR", "DATABASE_URL_ADMIN"]
+      "passThroughEnv": ["ENTORNO", "DATABASE_URL", "DATABASE_URL_COLA", "DATABASE_URL_MIGRADOR", "DATABASE_URL_ADMIN", "PANEL_URL"]
+    },
+    "@regalos/aplicacion#test:pg": {
+      "dependsOn": ["^build", "@regalos/db#test:pg"],
+      "cache": false,
+      "passThroughEnv": ["ENTORNO", "DATABASE_URL", "DATABASE_URL_COLA", "DATABASE_URL_MIGRADOR", "DATABASE_URL_ADMIN", "PANEL_URL"]
+    },
+    "@regalos/api#test:pg": {
+      "dependsOn": ["^build", "@regalos/db#test:pg", "@regalos/aplicacion#test:pg"],
+      "cache": false,
+      "passThroughEnv": ["ENTORNO", "DATABASE_URL", "DATABASE_URL_COLA", "DATABASE_URL_MIGRADOR", "DATABASE_URL_ADMIN", "PANEL_URL"]
     },
     "@regalos/tests-aislamiento#test:pg": {
       "dependsOn": ["^build", "@regalos/db#test:pg"],
       "cache": false,
-      "passThroughEnv": ["ENTORNO", "DATABASE_URL", "DATABASE_URL_COLA", "DATABASE_URL_MIGRADOR", "DATABASE_URL_ADMIN"]
+      "passThroughEnv": ["ENTORNO", "DATABASE_URL", "DATABASE_URL_COLA", "DATABASE_URL_MIGRADOR", "DATABASE_URL_ADMIN", "PANEL_URL"]
     },
     "dev": { "cache": false, "persistent": true }
   }

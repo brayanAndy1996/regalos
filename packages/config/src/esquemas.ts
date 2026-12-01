@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { z } from 'zod';
 import { aplicarDefectos, type Entorno, esquemaEntorno } from './entorno.js';
 
@@ -38,6 +39,10 @@ export interface ConfigApi {
   entorno: Entorno;
   baseDatosUrl: string;
   puerto: number;
+  /** Origen del panel (`PANEL_URL`), sin ruta: base de los enlaces que la API entrega. */
+  panelUrl: string;
+  /** IP o CIDR de los proxies de confianza (`API_PROXY_CONFIABLE`); vacía por defecto. */
+  proxyConfiable: readonly string[];
 }
 
 // Valores locales por usuario (ADR 0019); `infra/postgres/usuarios.sh` crea los usuarios con estas mismas
@@ -47,6 +52,33 @@ const URL_APP_LOCAL = `postgres://regalos_app:regalos_app_dev@${BASE_LOCAL}`;
 const URL_COLA_LOCAL = `postgres://regalos_cola:regalos_cola_dev@${BASE_LOCAL}`;
 const URL_MIGRADOR_LOCAL = `postgres://regalos_migrador:regalos_migrador_dev@${BASE_LOCAL}`;
 const URL_ADMIN_LOCAL = `postgres://regalos:regalos_dev@${BASE_LOCAL}`;
+const URL_PANEL_LOCAL = 'http://localhost:3001';
+
+// Origen exacto (esquema, host y puerto), sin ruta, query, fragmento ni credenciales: `new URL().origin` lo descarta todo eso.
+function esOrigen(valor: string): boolean {
+  try {
+    const url = new URL(valor);
+    return ['http:', 'https:'].includes(url.protocol) && url.origin === valor;
+  } catch {
+    return false;
+  }
+}
+
+// Una IP (v4 o v6) o un CIDR `IP/prefijo`, con el prefijo dentro del tamaño de la dirección.
+function esIpOCidr(valor: string): boolean {
+  const [ip, prefijo, ...resto] = valor.split('/');
+  const version = isIP(ip ?? '');
+  if (version === 0 || resto.length > 0) return false;
+  if (prefijo === undefined) return true;
+  return /^\d{1,3}$/.test(prefijo) && Number(prefijo) <= (version === 4 ? 32 : 128);
+}
+
+const esquemaProxyConfiable = z
+  .string()
+  .refine((valor) => valor.trim() === '' || valor.split(',').every((entrada) => esIpOCidr(entrada.trim())), {
+    message: 'IP o CIDR separados por coma',
+  })
+  .transform((valor) => (valor.trim() === '' ? [] : valor.split(',').map((entrada) => entrada.trim())));
 
 function esUrlBaseDatos(valor: string): boolean {
   try {
@@ -67,6 +99,8 @@ const esquemaPuerto = z
 const DEFECTOS_APP = { local: { DATABASE_URL: URL_APP_LOCAL } };
 const DEFECTOS_APP_Y_COLA = { local: { DATABASE_URL: URL_APP_LOCAL, DATABASE_URL_COLA: URL_COLA_LOCAL } };
 const DEFECTOS_MIGRACIONES = { local: { DATABASE_URL: URL_MIGRADOR_LOCAL, DATABASE_URL_COLA: URL_COLA_LOCAL } };
+// `PANEL_URL` no tiene defecto en `siempre`: en producción es obligatoria (la API no adivina el origen del panel).
+const DEFECTOS_API = { local: { DATABASE_URL: URL_APP_LOCAL, PANEL_URL: URL_PANEL_LOCAL }, siempre: { PORT: '3000' } };
 const DEFECTOS_PRUEBAS = {
   local: {
     DATABASE_URL: URL_APP_LOCAL,
@@ -99,10 +133,23 @@ export const esquemaMigraciones: z.ZodType<ConfigMigraciones, unknown> = z
 
 export const esquemaApi: z.ZodType<ConfigApi, unknown> = z
   .preprocess(
-    (fuente) => aplicarDefectos(fuente, ['DATABASE_URL', 'PORT'], { ...DEFECTOS_APP, siempre: { PORT: '3000' } }),
-    z.object({ ENTORNO: esquemaEntorno, DATABASE_URL: esquemaBaseDatosUrl, PORT: esquemaPuerto }),
+    (fuente) =>
+      aplicarDefectos(fuente, ['DATABASE_URL', 'PORT', 'PANEL_URL', 'API_PROXY_CONFIABLE'], DEFECTOS_API),
+    z.object({
+      ENTORNO: esquemaEntorno,
+      DATABASE_URL: esquemaBaseDatosUrl,
+      PORT: esquemaPuerto,
+      PANEL_URL: z.string().refine(esOrigen, { message: 'origen http(s) sin ruta' }),
+      API_PROXY_CONFIABLE: esquemaProxyConfiable.optional().transform((valor) => valor ?? []),
+    }),
   )
-  .transform((v) => ({ entorno: v.ENTORNO, baseDatosUrl: v.DATABASE_URL, puerto: v.PORT }));
+  .transform((v) => ({
+    entorno: v.ENTORNO,
+    baseDatosUrl: v.DATABASE_URL,
+    puerto: v.PORT,
+    panelUrl: v.PANEL_URL,
+    proxyConfiable: v.API_PROXY_CONFIABLE,
+  }));
 
 const ENTORNOS_DE_PRUEBA: readonly Entorno[] = ['desarrollo', 'prueba'];
 

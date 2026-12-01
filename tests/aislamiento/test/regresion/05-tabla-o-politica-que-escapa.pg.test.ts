@@ -32,6 +32,23 @@ async function relacionesExpuestas(c: Cliente): Promise<string[]> {
   return rows.map((r) => r.objeto);
 }
 
+/**
+ * Las diez políticas de `app_acceso` (005, ADR 0020) y la orden de cada una (`pg_policy.polcmd`). Una de `app_acceso`
+ * que no esté aquí, o que cambie de orden, escapa a la lista; agregar otra exige enmendar esta lista en una spec.
+ */
+const POLITICAS_DE_ACCESO: Readonly<Record<string, string>> = {
+  'usuarios.usuarios_acceso': '*',
+  'sesiones.sesiones_acceso': '*',
+  'intentos_ingreso.intentos_ingreso_acceso': '*',
+  'enlaces_acceso.enlaces_acceso_acceso': '*',
+  'tiendas.tiendas_acceso': 'r',
+  'usuarios.usuarios_acceso_tienda_leer': 'r',
+  'usuarios.usuarios_acceso_tienda_crear': 'a',
+  'usuarios.usuarios_acceso_tienda_cambiar': 'w',
+  'sesiones.sesiones_acceso_tienda': '*',
+  'enlaces_acceso.enlaces_acceso_tienda': '*',
+};
+
 /** Políticas de public y publico que dejan pasar más de lo debido. */
 async function politicasPermisivas(c: Cliente): Promise<string[]> {
   const { rows } = await c.query<{ tabla: string; politica: string; cmd: string; roles: string[]; usar: string | null; chequeo: string | null }>(
@@ -43,7 +60,7 @@ async function politicasPermisivas(c: Cliente): Promise<string[]> {
       ORDER BY 1, 2`,
   );
   // `regalos_vistas` (dueña de las vistas de `publico`, ADR 0019) solo puede leer `tiendas` con `estado = 'activa'`.
-  const permitidos = new Set(['app_tienda', 'app_plataforma', 'app_publico', 'regalos_migrador', 'regalos_vistas']);
+  const permitidos = new Set(['app_tienda', 'app_plataforma', 'app_publico', 'app_acceso', 'regalos_migrador', 'regalos_vistas']);
   const sinTolerancia = /current_setting\(\s*'[^']*'(::text)?\s*,\s*true\s*\)/i;
   const constante = /^[(\s]*(true|'t'::boolean|'true'::boolean|\d+\s*=\s*\d+|NOT\s+false)[)\s]*$/i;
   const malas: string[] = [];
@@ -61,6 +78,19 @@ async function politicasPermisivas(c: Cliente): Promise<string[]> {
       if (expresiones.length === 0 || !expresiones.every((e) => e.includes("current_setting('app.tienda_id'")))
         malas.push(`${id}: app_tienda sin app.tienda_id`);
       if (expresiones.some((e) => /\bOR\b/i.test(e))) malas.push(`${id}: app_tienda con OR`);
+    }
+    if (p.roles.includes('app_acceso')) {
+      const id0 = id.replace(/^public\./, '');
+      if (p.roles.length !== 1) malas.push(`${id}: app_acceso con otros roles`);
+      if (POLITICAS_DE_ACCESO[id0] === undefined) malas.push(`${id}: política de app_acceso fuera de la lista conocida`);
+      else if (POLITICAS_DE_ACCESO[id0] !== p.cmd) malas.push(`${id}: política de app_acceso con otra orden (${p.cmd})`);
+      if (expresiones.length === 0 || !expresiones.every((e) => e.includes("current_setting('app.ambito'")))
+        malas.push(`${id}: app_acceso sin app.ambito`);
+      if (expresiones.some((e) => /\bOR\b/i.test(e))) malas.push(`${id}: app_acceso con OR`);
+      if (id0.includes('_tienda') && !expresiones.every((e) => e.includes("'acceso-tienda'")))
+        malas.push(`${id}: app_acceso de tienda sin el ámbito acceso-tienda`);
+      if (/_tienda_(crear|cambiar)$/.test(id0) && !expresiones.every((e) => e.includes("rol = 'vendedor'")))
+        malas.push(`${id}: app_acceso escribe a un rol que no es vendedor`);
     }
     if (p.roles.includes('app_plataforma') && !expresiones.every((e) => e.includes('current_setting(')))
       malas.push(`${id}: app_plataforma sin condición de sesión`);
@@ -131,12 +161,31 @@ describe('oculto 5 · tabla o política que escapa a semgrep y al catálogo', ()
         CREATE POLICY chequeo_abierto ON public.notas_prueba FOR INSERT TO app_tienda WITH CHECK ('t'::boolean);
         CREATE POLICY vistas_ancha ON public.notas_prueba FOR SELECT TO regalos_vistas USING (tienda_id IS NOT NULL);
         CREATE POLICY vistas_escribe ON public.tiendas FOR UPDATE TO regalos_vistas USING (estado = 'activa');
+        CREATE POLICY acceso_extra ON public.notas_prueba TO app_acceso USING (current_setting('app.ambito') = 'acceso');
+        CREATE POLICY acceso_con_o ON public.tiendas FOR SELECT TO app_acceso
+          USING (current_setting('app.ambito') = 'acceso' OR estado = 'activa');
+        DROP POLICY usuarios_acceso_tienda_crear ON public.usuarios;
+        CREATE POLICY usuarios_acceso_tienda_crear ON public.usuarios FOR INSERT TO app_acceso
+          WITH CHECK (current_setting('app.ambito') = 'acceso-tienda' AND tienda_id = current_setting('app.tienda_id')::uuid);
+        DROP POLICY sesiones_acceso_tienda ON public.sesiones;
+        CREATE POLICY sesiones_acceso_tienda ON public.sesiones FOR SELECT TO app_acceso USING (current_setting('app.ambito') = 'acceso-tienda');
+        DROP POLICY intentos_ingreso_acceso ON public.intentos_ingreso;
+        CREATE POLICY intentos_ingreso_acceso ON public.intentos_ingreso TO app_acceso USING (clave IS NOT NULL);
       `);
       return politicasPermisivas(c);
     });
-    for (const p of ['sin_to', 'tolerante', 'uno_igual_uno', 'con_o', 'de_la_cola', 'sin_tienda', 'chequeo_abierto', 'vistas_ancha', 'vistas_escribe']) {
+    for (const p of ['sin_to', 'tolerante', 'uno_igual_uno', 'con_o', 'de_la_cola', 'sin_tienda', 'chequeo_abierto', 'vistas_ancha', 'vistas_escribe', 'acceso_extra', 'acceso_con_o']) {
       expect(halladas.some((m) => m.includes(`.${p}:`)), `no detectó ${p}`).toBe(true);
     }
+    // Las de la lista conocida que se reescriben mal se nombran por su defecto.
+    expect(halladas).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/usuarios_acceso_tienda_crear: app_acceso escribe a un rol que no es vendedor/),
+        expect.stringMatching(/sesiones_acceso_tienda: política de app_acceso con otra orden/),
+        expect.stringMatching(/intentos_ingreso_acceso: app_acceso sin app\.ambito/),
+        expect.stringMatching(/acceso_extra: política de app_acceso fuera de la lista conocida/),
+      ]),
+    );
   });
 
   it('en la base real ninguna política de public ni publico es permisiva de más', async () => {

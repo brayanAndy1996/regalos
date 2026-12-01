@@ -2,8 +2,12 @@ import type { ContractRouterClient } from '@orpc/contract';
 import type { JsonifiedClient } from '@orpc/openapi-client';
 import { createORPCClient } from '@orpc/client';
 import { OpenAPILink } from '@orpc/openapi-client/fetch';
+import { acceso } from './acceso.js';
 import { salud } from './salud.js';
 
+export * from './acceso.js';
+export * from './errores.js';
+export * from './meta.js';
 export * from './salud.js';
 
 /**
@@ -13,6 +17,7 @@ export * from './salud.js';
  */
 export const contrato = {
   salud,
+  acceso,
 };
 
 export type Contrato = typeof contrato;

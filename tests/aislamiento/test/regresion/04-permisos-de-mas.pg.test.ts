@@ -14,7 +14,7 @@ function comoAdmin<T = Record<string, unknown>>(texto: string, valores: unknown[
 describe('oculto 4 · permisos de más en el catálogo', () => {
   usarBase();
 
-  it('membresías: regalos_app solo en los tres app_*, sin herencia ni ADMIN; app_* y regalos_cola en ninguno', async () => {
+  it('membresías: regalos_app solo en los cuatro app_*, sin herencia ni ADMIN; app_* y regalos_cola en ninguno', async () => {
     const r = await comoAdmin(
       `SELECT miembro.rolname AS miembro, rol.rolname AS rol, a.inherit_option AS hereda, a.admin_option AS admin, a.set_option AS set
          FROM pg_auth_members a
@@ -25,7 +25,7 @@ describe('oculto 4 · permisos de más en el catálogo', () => {
       [TODOS],
     );
     expect(r).toEqual(
-      ['app_plataforma', 'app_publico', 'app_tienda'].map((rol) => ({ miembro: 'regalos_app', rol, hereda: false, admin: false, set: true })),
+      ['app_acceso', 'app_plataforma', 'app_publico', 'app_tienda'].map((rol) => ({ miembro: 'regalos_app', rol, hereda: false, admin: false, set: true })),
     );
   });
 

@@ -1,5 +1,5 @@
 // Spec 004 · T6 · CA-12 (exportaciones): la API pública de @regalos/db es exactamente el contrato
-// de plan.md («Contratos»). Sin base de datos: corre con `test` y con `test:pg`.
+// de plan.md («Contratos»). Spec 005 · T5: suma `enAcceso`, `crearContextoAccesoGlobal` y `contextoAccesoDeTienda` (ADR 0020). Sin base de datos: corre con `test` y con `test:pg`.
 // `Tx`, `ContextoTienda` y `ContextoPlataforma` son tipos y no aparecen en tiempo de ejecución.
 import * as db from '@regalos/db';
 import { describe, expect, it } from 'vitest';
@@ -7,9 +7,12 @@ import { describe, expect, it } from 'vitest';
 const FUNCIONES = [
   'cerrarDb',
   'comprobarConexion',
+  'contextoAccesoDeTienda',
+  'crearContextoAccesoGlobal',
   'crearContextoPlataforma',
   'crearContextoTienda',
   'dbParaBoss',
+  'enAcceso',
   'enPlataforma',
   'enPublico',
   'enTienda',

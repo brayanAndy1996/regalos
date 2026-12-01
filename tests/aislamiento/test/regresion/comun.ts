@@ -11,7 +11,7 @@ export const { T1, T2, NOTA_T1, NOTA_T2, INEXISTENTE } = arnes;
 export type Cliente = Awaited<ReturnType<typeof arnes.conectarComo>>;
 export type Tx = db.Tx;
 
-export const ROLES_APP = ['app_tienda', 'app_publico', 'app_plataforma'] as const;
+export const ROLES_APP = ['app_tienda', 'app_publico', 'app_plataforma', 'app_acceso'] as const;
 /** Roles con los que entra o actúa la aplicación (la cola aparte: tiene su esquema). */
 export const ROLES_APLICACION = ['regalos_app', ...ROLES_APP] as const;
 

@@ -10,6 +10,9 @@ const conBase = await hayBase();
 const TABLAS_SIN_RLS: readonly string[] = [];
 
 const ESQUEMAS = ['public', 'publico'];
+
+/** Spec 005 (CA-18): las cuatro tablas del acceso pasan esta prueba sin entrar en la lista de globales sin RLS. */
+const TABLAS_DEL_ACCESO = ['public.usuarios', 'public.sesiones', 'public.intentos_ingreso', 'public.enlaces_acceso'];
 /** Tabla de Drizzle si algún día se configura en `public` (hoy vive en el esquema `drizzle`). */
 const DE_HERRAMIENTAS = ['public.__drizzle_migrations'];
 
@@ -51,8 +54,15 @@ describe.skipIf(!conBase)('CA-9 · catálogo: RLS habilitada y forzada', () => {
 
   it('toda tabla de `public` y `publico` tiene RLS habilitada y forzada', async () => {
     const { revisadas, fallan } = await conCliente('admin', revisarCatalogo);
-    expect(revisadas).toEqual(expect.arrayContaining(['public.tiendas', 'public.notas_prueba']));
+    expect(revisadas).toEqual(expect.arrayContaining(['public.tiendas', 'public.notas_prueba', ...TABLAS_DEL_ACCESO]));
     expect(fallan, `tablas sin RLS forzada: ${fallan.join(', ')}`).toEqual([]);
+  });
+
+  it.each(TABLAS_DEL_ACCESO)('CA-18: %s existe con RLS habilitada y forzada y no está entre las globales sin RLS', async (tabla) => {
+    expect(TABLAS_SIN_RLS).not.toContain(tabla);
+    const { revisadas, fallan } = await conCliente('admin', revisarCatalogo);
+    expect(revisadas).toContain(tabla);
+    expect(fallan.filter((f) => f.startsWith(`${tabla} `))).toEqual([]);
   });
 
   it('autoprueba: una tabla sin FORCE (o sin RLS) la hace fallar con su nombre', async () => {

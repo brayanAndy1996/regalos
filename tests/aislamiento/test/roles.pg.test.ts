@@ -7,7 +7,8 @@ import { conCliente, hayBase, limpiarBase, prepararBase } from './apoyo.js';
 const conBase = await hayBase();
 
 const APP = 'regalos_app';
-const ROLES_APP = ['app_plataforma', 'app_publico', 'app_tienda'] as const;
+/** Spec 005 (ADR 0020): `app_acceso` es el cuarto rol de la aplicación; el orden es el alfabético del catálogo. */
+const ROLES_APP = ['app_acceso', 'app_plataforma', 'app_publico', 'app_tienda'] as const;
 const ROLES_DE_LA_APLICACION = [APP, ...ROLES_APP];
 /** Esquemas donde viven datos de la aplicación (pg-boss incluido). */
 const ESQUEMAS_DE_DATOS = ['public', 'publico', 'pgboss'];
@@ -59,14 +60,12 @@ describe.skipIf(!conBase)('CA-10 · roles de la aplicación', () => {
     );
     const sinAtributos = { rolsuper: false, rolbypassrls: false, rolcreaterole: false, rolcreatedb: false, rolreplication: false };
     expect(filas).toEqual([
-      { rolname: 'app_plataforma', ...sinAtributos, rolcanlogin: false },
-      { rolname: 'app_publico', ...sinAtributos, rolcanlogin: false },
-      { rolname: 'app_tienda', ...sinAtributos, rolcanlogin: false },
+      ...ROLES_APP.map((rolname) => ({ rolname, ...sinAtributos, rolcanlogin: false })),
       { rolname: APP, ...sinAtributos, rolcanlogin: true },
     ]);
   });
 
-  it('regalos_app es miembro solo de los tres app_*, con INHERIT FALSE, SET TRUE y sin ADMIN', async () => {
+  it('regalos_app es miembro solo de los cuatro app_* (incluido app_acceso), con INHERIT FALSE, SET TRUE y sin ADMIN', async () => {
     const filas = await consultar(
       `SELECT pg_get_userbyid(m.roleid) AS rol, m.inherit_option, m.set_option, m.admin_option
          FROM pg_auth_members m WHERE m.member = $1::regrole ORDER BY 1`,

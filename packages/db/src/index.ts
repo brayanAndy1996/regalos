@@ -5,12 +5,15 @@ export {
   ContextoAlterado,
   ErrorContexto,
   TransaccionTerminada,
+  contextoAccesoDeTienda,
+  crearContextoAccesoGlobal,
   crearContextoPlataforma,
   crearContextoTienda,
+  type ContextoAcceso,
   type ContextoPlataforma,
   type ContextoTienda,
   type Marca,
 } from './contexto.js';
-export { enPlataforma, enPublico, enTienda } from './envoltorios.js';
+export { enAcceso, enPlataforma, enPublico, enTienda } from './envoltorios.js';
 export { tablaDeTienda, tablaGlobal } from './tablas.js';
 export * as schema from './schema.js';

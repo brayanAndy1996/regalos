@@ -22,6 +22,13 @@
       "when": 1796001694396,
       "tag": "0002_tiendas",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796059198212,
+      "tag": "0003_acceso",
+      "breakpoints": true
     }
   ]
 }

@@ -10,3 +10,5 @@ coverage
 next-env.d.ts
 .vitest/
 **/.stryker-tmp/
+tests/e2e/test-results/
+tests/e2e/playwright-report/

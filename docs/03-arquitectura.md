@@ -241,6 +241,7 @@ Entrada del paso 0.4. Detalle de representación en el ADR 0016; config y log, e
 | | | Roles de Postgres: la conexión sin envoltorio no tiene permisos | En ejecución (cualquier prueba) |
 | | `enPlataforma` solo en módulos autorizados | ESLint con lista cerrada de carpetas | CI 1 |
 | | La tienda sale de la sesión | `ContextoTienda` solo lo construye el guard | Compilación |
+| | Ingreso y sesiones solo con `enAcceso` (rol `app_acceso`, ADR 0020) | ESLint: `enAcceso` y sus constructores solo en `aplicacion/src/acceso`; permisos por columna y RLS de `app_acceso` | CI 1 y en ejecución |
 | | Nunca desactivar RLS | semgrep en migraciones: `DISABLE ROW LEVEL SECURITY`, `NO FORCE`, `BYPASSRLS`, `DROP POLICY`, `SECURITY DEFINER`, permisos a `regalos_app` | CI 1 |
 | | Toda tabla nueva queda protegida | Prueba que lee el catálogo de Postgres: RLS forzada o lista de globales | CI 2 |
 | | Recurso ajeno = 404 | `tests/aislamiento` generadas desde el contrato (CO-09) | CI 2 |

@@ -21,6 +21,10 @@ const PAQUETES_CLIENTE = /^(pg|postgres|drizzle-orm\/(node-postgres|postgres-js|
 const PAQUETE_DB = /^@regalos\/db(\/|$)/;
 const CONSTRUCTOR_TIENDA = 'crearContextoTienda';
 const PLATAFORMA = 'enPlataforma';
+// Spec 005 (ADR 0020, «Envoltorio: ESLint»): el envoltorio de acceso y sus constructores de contexto solo en los casos
+// de uso de acceso, en `packages/db` y en pruebas. Los tipos (`ContextoAcceso`) se importan en cualquier carpeta.
+const ACCESO = ['enAcceso', 'crearContextoAccesoGlobal', 'contextoAccesoDeTienda'];
+const CARPETA_ACCESO = 'packages/aplicacion/src/acceso';
 
 /** ¿Es un archivo de pruebas? `tests/**` o cualquier carpeta `test/`. */
 function esPrueba(ruta) {
@@ -66,7 +70,7 @@ export default {
     type: 'problem',
     docs: {
       description:
-        'La conexión a la base solo se importa dentro de packages/db; `pgTable` directo prohibido; `enPlataforma` y el constructor de `ContextoTienda` con lista cerrada.',
+        'La conexión a la base solo se importa dentro de packages/db; `pgTable` directo prohibido; `enPlataforma` y el constructor de `ContextoTienda` con lista cerrada; `enAcceso` y sus constructores solo en acceso, db y pruebas.',
     },
     schema: [
       {
@@ -80,6 +84,7 @@ export default {
       conexion: 'Prohibido importar `{{nombre}}` fuera de packages/db: la conexión sin envoltorio no se usa; usa `enTienda`, `enPublico` o `enPlataforma`.',
       pgTable: 'Prohibido `pgTable` directo: usa `tablaDeTienda` o `tablaGlobal`.',
       plataforma: '`enPlataforma` solo se usa en carpetas autorizadas ({{lista}}).',
+      acceso: '`{{nombre}}` solo se usa en packages/aplicacion/src/acceso, en packages/db y en pruebas: el resto usa los casos de uso de acceso.',
       contextoTienda:
         '`crearContextoTienda` solo se usa en packages/db, en pruebas y en apps/api/src/acceso (guard): el resto recibe un `ContextoTienda` ya construido.',
     },
@@ -94,6 +99,7 @@ export default {
     const pgTablePermitido = ruta === CASA_DE_PGTABLE;
     const constructorPermitido = enDb || esPrueba(ruta) || dentroDe(ruta, CONTEXTO_TIENDA_AUTORIZADAS);
     const plataformaPermitida = dentroDe(ruta, autorizadas);
+    const accesoPermitido = enDb || esPrueba(ruta) || dentroDe(ruta, [CARPETA_ACCESO]);
     /** Nombres locales de `import * as x from '@regalos/db'`. */
     const espacios = new Set();
     /** Nodos ya reportados como salida del módulo. */
@@ -116,6 +122,12 @@ export default {
       if (nombre === PLATAFORMA && !plataformaPermitida) {
         context.report({ node, messageId: 'plataforma', data: { lista: autorizadas.join(', ') } });
       }
+      if (ACCESO.includes(nombre) && !accesoPermitido) context.report({ node, messageId: 'acceso', data: { nombre } });
+    };
+
+    /** Revisa un nodo contra cada nombre vigilado: cuando el módulo sale sin saberse qué nombre se usa. */
+    const vigilarTodos = (node) => {
+      for (const nombre of [CONSTRUCTOR_TIENDA, PLATAFORMA, ...ACCESO]) vigilar(node, nombre);
     };
 
     const revisar = (node) => {
@@ -144,8 +156,7 @@ export default {
       // `export { db }` visita el mismo nodo como `local` y como `exported`: se reporta una vez.
       if (salidas.has(node)) return;
       salidas.add(node);
-      vigilar(node, CONSTRUCTOR_TIENDA);
-      vigilar(node, PLATAFORMA);
+      vigilarTodos(node);
     };
 
     /** Revisa `obj.x`: el nombre si la clave es fija, los dos si se calcula. */
@@ -171,8 +182,7 @@ export default {
         if (p.type !== 'Property') continue;
         const miembro = { computed: p.computed, property: p.key };
         if (claveCalculada(miembro)) {
-          vigilar(p, CONSTRUCTOR_TIENDA);
-          vigilar(p, PLATAFORMA);
+          vigilarTodos(p);
         } else vigilar(p, propiedadDe(miembro));
       }
     };
@@ -267,8 +277,7 @@ export default {
         // `export * from '@regalos/db'` reexporta el constructor y `enPlataforma` con otro nombre de paquete.
         const fuente = fuenteDe(node);
         if (fuente && PAQUETE_DB.test(fuente)) {
-          vigilar(node, CONSTRUCTOR_TIENDA);
-          vigilar(node, PLATAFORMA);
+          vigilarTodos(node);
         }
       },
       VariableDeclarator: revisarDesestructuracion,

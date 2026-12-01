@@ -8,7 +8,7 @@ export default defineConfig({
     maxWorkers: 1,
     coverage: {
       provider: 'v8',
-      include: ['src/{envoltorios,contexto,tablas,conexion}.ts'],
+      include: ['src/{acceso,envoltorios,contexto,tablas,conexion}.ts'],
       thresholds: { perFile: true, lines: 90, branches: 90 },
     },
   },
