@@ -45,7 +45,9 @@ jobs:
             echo "codigo=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           otros=$(git diff --name-only "$base" HEAD | grep -vE '^(docs/|\.claude/skills/)|\.md$' || true)
-          if [ -n "$otros" ]; then echo "codigo=true" >> "$GITHUB_OUTPUT"; else echo "codigo=false" >> "$GITHUB_OUTPUT"; fi
+          # Los escenarios ocultos (docs/specs/*/holdout/) son código aunque vivan bajo docs/ (spec 028).
+          ocultos=$(git diff --name-only "$base" HEAD | grep -E '^docs/specs/[^/]+/holdout/' || true)
+          if [ -n "$otros" ] || [ -n "$ocultos" ]; then echo "codigo=true" >> "$GITHUB_OUTPUT"; else echo "codigo=false" >> "$GITHUB_OUTPUT"; fi
 
   rutas-por-rol:
     name: Rutas por rol
@@ -69,6 +71,9 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/verificar-rutas-rol.mjs "$BASE" "$HEAD" --resumen "$GITHUB_STEP_SUMMARY"
+
+      - name: Revisar el índice de los escenarios ocultos
+        run: node scripts/ci-ocultos.mjs --indice --resumen "$GITHUB_STEP_SUMMARY"
 
   liviano:
     name: Lint, reglas, tipos, build y pruebas
@@ -127,6 +132,9 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      - name: Tipos de los escenarios ocultos
+        run: node scripts/ci-ocultos.mjs --tipos --resumen "$GITHUB_STEP_SUMMARY"
 
       - name: Pruebas unitarias
         run: pnpm test
