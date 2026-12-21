@@ -1,5 +1,5 @@
 # 028 · Tiempos de CI medidos y control de ocultos
-Nivel: D · Estado: borrador · Requerimientos: H-23, H-35, H-37, H-49, H-54 (tiempos); H-50 y 004/T18 (ocultos) · ADR: nuevo 0023 (respaldo mecánico de tiempos de CI y de ocultos), se redacta en el plan
+Nivel: D · Estado: aprobada (2026-12-21) · Requerimientos: H-23, H-35, H-37, H-49, H-54 (tiempos); H-50 y 004/T18 (ocultos) · ADR: 0023 (`docs/adr/0023-respaldo-mecanico-de-tiempos-ci-y-ocultos.md`)
 
 ## Objetivo
 
@@ -59,8 +59,9 @@ Ninguno.
 
 ## Preguntas abiertas
 
-1. Si una corrida real termina en verde pero usó más del 80 % de su `timeout`: (a) **Recomendado**: rojo en «Verificación final»; no se fusiona hasta medir de nuevo y subir el `timeout` (un aviso se ignora, como pasó con H-54) · (b) solo un aviso en el resumen de la corrida y el orquestador lo anota como hallazgo.
+Ninguna. La del 80 % quedó resuelta el 2026-12-21 (abajo).
 
 ## Decisiones del usuario
 
 - 2026-12-01: «Spec D primero, luego 006» (parar la línea tras 005).
+- 2026-12-21: spec aprobada. Si una corrida real termina en verde pero un job usó más del 80 % de su `timeout`, opción (a): «Verificación final» sale en rojo y no se fusiona hasta volver a medir y actualizar `.github/medidas-ci.json` (subiendo el `timeout` si hace falta). Descartado (b), solo un aviso: se ignora, como pasó con H-54.
