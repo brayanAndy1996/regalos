@@ -259,6 +259,8 @@ Entrada del paso 0.4. Detalle de representación en el ADR 0016; config y log, e
 | | Nunca negativo | `CHECK` en la base; CO-06 con transacciones simultáneas; conciliación de movimientos | CI 2 |
 | **Contrato** | Los clientes no inventan endpoints ni tocan la base | Cliente tipado del contrato; ESLint prohíbe a `apps/panel`, `apps/marketplace` y `apps/repartidor` importar `db`, `aplicacion`, `dominio` e `integraciones` | Compilación y CI 1 |
 | **Roles** | Quien implementa no edita pruebas; tester y adversario no tocan producción; nadie salvo tester lee `holdout/` | Hook `PreToolUse` por ruta sobre Write, Edit, Read, Grep, Glob y Bash (el texto del comando, heurístico); `disallowedTools: PowerShell, Monitor` en los 7 agentes, que no pasan por el hook. Respaldo: check de CI «Rutas por rol» sobre el trailer `Rol:` de cada commit, con la misma tabla (ADR 0017) | Al instante y CI 1 |
+| **Tiempos de CI** | Todo `timeout-minutes` de `ci-completo.yml` sale de una medida con evidencia y margen ≥ 1,5× | `scripts/ci-tiempos.mjs` contra `.github/medidas-ci.json` en el job `cambios`; con `--corrida`, en «Verificación final», rojo si un job usó más del 80 % de su `timeout` (ADR 0023) | CI 2 |
+| **Escenarios ocultos** | Cada EO revisado por escrito contra los CA y compilando antes de congelarse | `scripts/ci-ocultos.mjs`: `--indice` en «Rutas por rol» (línea `EO-<n> ↔ CA-<m>: sin contradicción` por EO, solo nombres de archivo) y `--tipos` en `liviano` (`holdout/tsconfig.json` y `tsc --noEmit`). Solo comprueba que la revisión existe y que compila; la contradicción de fondo queda al tester y al paso 8 (ADR 0023, H-50) | CI 1 |
 
 Cada regla propia lleva una prueba con un ejemplo que debe fallar.
 
