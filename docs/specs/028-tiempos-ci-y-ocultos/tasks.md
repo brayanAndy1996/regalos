@@ -7,13 +7,13 @@
 
 | ID | Rol | Modelo · esfuerzo | Depende de | TDD | ADV | ∥ | Estado |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T1 | tester | Sonnet · medium | — | sí | — | T2, T3, T7 | pendiente |
-| T2 | tester | Sonnet · medium | — | sí | — | T1, T3, T7 | pendiente |
-| T3 | devops | Sonnet · medium | — | — | — | T1, T2, T7 | pendiente |
+| T1 | tester | Sonnet · medium | — | sí | — | T2, T3, T7 | hecha |
+| T2 | tester | Sonnet · medium | — | sí | — | T1, T3, T7 | hecha |
+| T3 | devops | Sonnet · medium | — | — | — | T1, T2, T7 | hecha |
 | T4 | tester | Haiku · low | T3 | — | — | T6, T7 | pendiente |
 | T5 | devops | Sonnet · medium | T1, T3, T4 | sí | — | T6, T7 | pendiente |
 | T6 | devops | Sonnet · medium | T2 | sí | — | T4, T5, T7 | pendiente |
-| T7 | arquitecto | Sonnet · medium | — | — | — | T1–T6 | pendiente |
+| T7 | arquitecto | Sonnet · medium | — | — | — | T1–T6 | hecha |
 | T8 | arquitecto | Sonnet · medium | T5, T6, T7 | — | — | T9 | pendiente |
 | T9 | orquestador | — | T5, T6, PR abierto | — | — | T8 | pendiente |
 | T10 | tester | Sonnet · medium | T1–T9 | — | — | — | pendiente |
