@@ -284,7 +284,29 @@ export interface OpcionesPedido {
   readonly cabeceras?: Record<string, string>;
 }
 
-export async function pedir(base: string, metodo: string, ruta: string, o: OpcionesPedido = {}): Promise<Respuesta> {
+/** Peticiones de `pedir` que aún no terminan. */
+const enVuelo = new Set<Promise<unknown>>();
+
+/**
+ * Espera a que terminen (bien o mal) las peticiones de `pedir` lanzadas hasta ahora. Va en el `beforeEach` y el
+ * `afterAll` de las pruebas de ráfagas: si una prueba pasa su tiempo y queda con peticiones en vuelo, el `TRUNCATE`
+ * de la limpieza siguiente no se cruza con sus transacciones (H-62: ADV2-12 recibió `40P01`).
+ */
+export async function esperarPeticionesEnVuelo(): Promise<void> {
+  await Promise.allSettled([...enVuelo]);
+}
+
+export function pedir(base: string, metodo: string, ruta: string, o: OpcionesPedido = {}): Promise<Respuesta> {
+  const promesa = pedirSinRegistro(base, metodo, ruta, o);
+  enVuelo.add(promesa);
+  const quitar = (): void => {
+    enVuelo.delete(promesa);
+  };
+  promesa.then(quitar, quitar);
+  return promesa;
+}
+
+async function pedirSinRegistro(base: string, metodo: string, ruta: string, o: OpcionesPedido): Promise<Respuesta> {
   const cabeceras: Record<string, string> = { ...o.cabeceras };
   if (o.cookieCruda !== undefined) cabeceras.cookie = o.cookieCruda;
   else if (o.token !== undefined) cabeceras.cookie = `${NOMBRE_COOKIE}=${o.token}`;

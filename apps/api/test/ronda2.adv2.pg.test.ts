@@ -4,7 +4,7 @@
 // tamaño del cuerpo, ráfagas con `ULTIMO_ADMINISTRADOR` y bordes de la expiración. Las que pasan quedan como regresión.
 // Datos inventados (Ley 29733): ningún celular, nombre ni clave es real.
 import { gzipSync } from 'node:zlib';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ANA,
   BETO,
@@ -29,6 +29,7 @@ import {
   contarSesiones,
   estadoDe,
   hayBase,
+  esperarPeticionesEnVuelo,
   limpiarAcceso,
   montarApp,
   pedir,
@@ -62,6 +63,10 @@ async function administradoresActivos(): Promise<number> {
   return Number(f[0]?.n);
 }
 
+// H-62: varias pruebas hacen rondas con argon2 (ADV2-11: 8 rondas con 3 ingresos y 6 acciones; 2 s medidos sin carga).
+// El tiempo por defecto de 5 s no alcanza bajo cobertura en un runner lento: 60 s es ≥ 30 veces lo medido.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
 describe.skipIf(!conBase)('005 · ronda adversarial 2', () => {
   let p: AppDePrueba;
   let api: Cliente;
@@ -72,10 +77,12 @@ describe.skipIf(!conBase)('005 · ronda adversarial 2', () => {
     api = new Cliente(p.base);
   });
   afterAll(async () => {
+    await esperarPeticionesEnVuelo();
     await p?.cerrar();
     await limpiarAcceso();
   });
   beforeEach(async () => {
+    await esperarPeticionesEnVuelo();
     p.reloj.reiniciar();
     await sembrarAcceso();
   });
