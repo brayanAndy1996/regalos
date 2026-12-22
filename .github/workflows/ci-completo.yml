@@ -61,6 +61,12 @@ jobs:
       # Siempre (también en docs): cada stryker.config.mjs de apps/* y packages/* debe tener su fila en `mutantes` (H-52).
       - name: Matriz de mutantes completa
         run: scripts/ci-matriz-mutantes.sh
+      # Siempre: cada job y fila de `mutantes` tiene su medida en .github/medidas-ci.json con timeout >= 1,5 × medida (ADR 0023).
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Tiempos de CI respaldados por medidas
+        run: node scripts/ci-tiempos.mjs
 
   integracion-docker:
     name: Integración con Docker
@@ -271,10 +277,22 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # actions: read solo para leer los jobs del intento (ADR 0023, punto 3). contents: read lo necesita el checkout.
+    permissions:
+      actions: read
+      contents: read
     steps:
+      - uses: actions/checkout@v4
       - name: Evaluar resultados
         run: |
           echo "cambios=${{ needs.cambios.result }} docker=${{ needs.integracion-docker.result }} e2e=${{ needs.aislamiento-e2e.result }} mutantes=${{ needs.mutantes.result }}"
           for r in "${{ needs.cambios.result }}" "${{ needs.integracion-docker.result }}" "${{ needs.aislamiento-e2e.result }}" "${{ needs.mutantes.result }}"; do
             case "$r" in success|skipped) ;; *) echo "Falló un job"; exit 1;; esac
           done
+      # Duración real de cada job del intento contra su timeout: rojo si alguno pasó el 80 % (ADR 0023, punto 3).
+      - name: Tiempos reales de CI contra su timeout
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100" > "$RUNNER_TEMP/jobs.json"
+          node scripts/ci-tiempos.mjs --corrida "$RUNNER_TEMP/jobs.json" --resumen "$GITHUB_STEP_SUMMARY"
