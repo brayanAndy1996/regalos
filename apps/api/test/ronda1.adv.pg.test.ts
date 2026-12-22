@@ -3,7 +3,7 @@
 // ADV-15 a ADV-17 salen de la lectura del código (caja blanca). Las que pasan quedan como regresión.
 // Datos inventados (Ley 29733): ningún celular, nombre ni clave es real.
 import { request } from 'node:http';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ANA,
   BETO,
@@ -26,6 +26,7 @@ import {
   celularEscrito,
   codigoDe,
   consultar,
+  esperarPeticionesEnVuelo,
   estadoDe,
   hayBase,
   limpiarAcceso,
@@ -109,6 +110,10 @@ async function sembrarSegundoAdministrador(): Promise<void> {
   );
 }
 
+// H-64: ADV-4, ADV-8 y ADV-16 hacen varios ingresos con argon2 (hasta 2,5 s medidos sin carga); el tiempo por defecto
+// de 5 s no alcanza bajo cobertura en un runner lento. 60 s es ≥ 20 veces lo medido.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
 describe.skipIf(!conBase)('005 · ronda adversarial 1', () => {
   let p: AppDePrueba;
   let api: Cliente;
@@ -119,10 +124,12 @@ describe.skipIf(!conBase)('005 · ronda adversarial 1', () => {
     api = new Cliente(p.base);
   });
   afterAll(async () => {
+    await esperarPeticionesEnVuelo();
     await p?.cerrar();
     await limpiarAcceso();
   });
   beforeEach(async () => {
+    await esperarPeticionesEnVuelo();
     p.reloj.reiniciar();
     await sembrarAcceso();
   });

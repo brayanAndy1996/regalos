@@ -35,6 +35,7 @@
 - [ ] ¿Expone una ruta pública o sin sesión? → el límite de tamaño del cuerpo y la lista de tipos de contenido aceptados valen para toda la ruta antes de leer el cuerpo, no solo en el parser JSON (`text/plain`, `octet-stream`, `multipart`, gzip); 413 o 415 sin eco y una prueba de varios MB por tipo (005, H-44)
 - [ ] ¿Agrega texto libre o identificadores al contrato? → texto con `textoLibre` (sin `\p{Cc}` ni sustitutos UTF-16 sueltos) e ids con `Uuid` (minúsculas); la aplicación no compara ids sin normalizar (005, H-39, H-40, H-46; ADR 0021)
 - [ ] ¿Agrega pruebas de un tipo o en una carpeta que hoy no corre ningún job (E2E, `test:pg`, otro paquete)? → el plan nombra el job de CI que las corre y una tarea lo suma y lo ejecuta (005, H-53)
+- [ ] ¿Prueba una guarda de CI rompiéndola en GitHub? → de preferencia con la corrida del PR; si necesita ramas desechables, el plan las nombra, se pide permiso al usuario para crearlas y el borrado queda al usuario (028, H-65)
 - [ ] ¿Toca secretos o variables de entorno? → solo en `packages/config`, validadas con zod; nada secreto en `NEXT_PUBLIC_*`
 - [ ] ¿Cambia la base? → migración compatible con la versión anterior del código (expandir primero, contraer después)
 - [ ] ¿Encola trabajos? → `encolar()` dentro de la misma transacción; manejador idempotente

@@ -15,8 +15,8 @@
 | T6 | devops | Sonnet · medium | T2 | sí | — | T4, T5, T7 | hecha |
 | T7 | arquitecto | Sonnet · medium | — | — | — | T1–T6 | hecha |
 | T8 | arquitecto | Sonnet · medium | T5, T6, T7 | — | — | T9 | hecha |
-| T9 | orquestador | — | T5, T6, PR abierto | — | — | T8 | pendiente |
-| T10 | tester | Sonnet · medium | T1–T9 | — | — | — | pendiente |
+| T9 | orquestador | — | T5, T6, PR abierto | — | — | T8 | hecha: PR #8 fusionado (`1a53520`); corridas rojas en `resultados.md`; las dos ramas desechables las borra el usuario (H-65) |
+| T10 | tester | Sonnet · medium | T1–T9 | — | — | — | hecha |
 | T11 | devops | Haiku · medium | T10 | — | — | — | pendiente |
 
 **Medidas iniciales** (para T3; de 005, salvo las dos que mide T3):
