@@ -63,7 +63,7 @@ async function administradoresActivos(): Promise<number> {
   return Number(f[0]?.n);
 }
 
-// H-62: varias pruebas hacen rondas con argon2 (ADV2-11: 8 rondas con 3 ingresos y 6 acciones; 2 s medidos sin carga).
+// H-64: varias pruebas hacen rondas con argon2 (ADV2-11: 8 rondas con 3 ingresos y 6 acciones; 2 s medidos sin carga).
 // El tiempo por defecto de 5 s no alcanza bajo cobertura en un runner lento: 60 s es ≥ 30 veces lo medido.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 

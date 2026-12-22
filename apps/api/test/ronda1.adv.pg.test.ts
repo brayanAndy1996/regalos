@@ -110,7 +110,7 @@ async function sembrarSegundoAdministrador(): Promise<void> {
   );
 }
 
-// H-62: ADV-4, ADV-8 y ADV-16 hacen varios ingresos con argon2 (hasta 2,5 s medidos sin carga); el tiempo por defecto
+// H-64: ADV-4, ADV-8 y ADV-16 hacen varios ingresos con argon2 (hasta 2,5 s medidos sin carga); el tiempo por defecto
 // de 5 s no alcanza bajo cobertura en un runner lento. 60 s es ≥ 20 veces lo medido.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 

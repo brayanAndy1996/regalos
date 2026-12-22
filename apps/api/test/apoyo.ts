@@ -290,7 +290,7 @@ const enVuelo = new Set<Promise<unknown>>();
 /**
  * Espera a que terminen (bien o mal) las peticiones de `pedir` lanzadas hasta ahora. Va en el `beforeEach` y el
  * `afterAll` de las pruebas de ráfagas: si una prueba pasa su tiempo y queda con peticiones en vuelo, el `TRUNCATE`
- * de la limpieza siguiente no se cruza con sus transacciones (H-62: ADV2-12 recibió `40P01`).
+ * de la limpieza siguiente no se cruza con sus transacciones (H-64: ADV2-12 recibió `40P01`).
  */
 export async function esperarPeticionesEnVuelo(): Promise<void> {
   await Promise.allSettled([...enVuelo]);
