@@ -1,0 +1,48 @@
+{
+  "medidas": [
+    {
+      "job": "mutantes",
+      "paquete": "packages/db",
+      "minutos": 139.2,
+      "fecha": "2026-12-01",
+      "forzado": true,
+      "evidencia": "https://github.com/brayanAndy1996/regalos/actions/runs/46567183793/job/142369018035"
+    },
+    {
+      "job": "mutantes",
+      "paquete": "packages/aplicacion",
+      "minutos": 40.9,
+      "fecha": "2026-12-01",
+      "forzado": true,
+      "evidencia": "https://github.com/brayanAndy1996/regalos/actions/runs/46567183793/job/142369018028"
+    },
+    {
+      "job": "mutantes",
+      "paquete": "apps/api",
+      "minutos": 30.6,
+      "fecha": "2026-12-01",
+      "forzado": true,
+      "evidencia": "https://github.com/brayanAndy1996/regalos/actions/runs/46567183793/job/142369018010"
+    },
+    {
+      "job": "mutantes",
+      "paquete": "packages/config",
+      "minutos": 3.1,
+      "fecha": "2026-12-01",
+      "forzado": true,
+      "evidencia": "https://github.com/brayanAndy1996/regalos/actions/runs/46567183793/job/142369018093"
+    },
+    {
+      "job": "integracion-docker",
+      "minutos": 3.0,
+      "fecha": "2026-12-01",
+      "evidencia": "https://github.com/brayanAndy1996/regalos/actions/runs/46567183793/job/142369017921"
+    },
+    {
+      "job": "aislamiento-e2e",
+      "minutos": 6.2,
+      "fecha": "2026-12-01",
+      "evidencia": "https://github.com/brayanAndy1996/regalos/actions/runs/46567183793/job/142369017953"
+    }
+  ]
+}
