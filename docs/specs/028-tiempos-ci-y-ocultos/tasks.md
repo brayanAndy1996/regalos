@@ -14,7 +14,7 @@
 | T5 | devops | Sonnet · medium | T1, T3, T4 | sí | — | T6, T7 | hecha |
 | T6 | devops | Sonnet · medium | T2 | sí | — | T4, T5, T7 | hecha |
 | T7 | arquitecto | Sonnet · medium | — | — | — | T1–T6 | hecha |
-| T8 | arquitecto | Sonnet · medium | T5, T6, T7 | — | — | T9 | pendiente |
+| T8 | arquitecto | Sonnet · medium | T5, T6, T7 | — | — | T9 | hecha |
 | T9 | orquestador | — | T5, T6, PR abierto | — | — | T8 | pendiente |
 | T10 | tester | Sonnet · medium | T1–T9 | — | — | — | pendiente |
 | T11 | devops | Haiku · medium | T10 | — | — | — | pendiente |
