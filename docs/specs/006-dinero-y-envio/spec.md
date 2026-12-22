@@ -1,5 +1,5 @@
 # 006 · Dinero y envío
-Nivel: A · Estado: borrador · Requerimientos: RNF-02, RNF-04, RNF-11, RF-091, RF-100 (cálculo) · ADR: 0016 (dinero y tiempo), 0010 (contratos)
+Nivel: A · Estado: aprobada (2026-12-22) · Requerimientos: RNF-02, RNF-04, RNF-11, RF-091, RF-100 (cálculo) · ADR: 0016 (dinero y tiempo), 0010 (contratos), 0024 (conversión a Lima)
 
 ## Objetivo
 
@@ -34,7 +34,7 @@ Resultado → **A**: TDD, ocultos, adversarial, cobertura ≥ 90 % por archivo y
 
 ## Criterios de aceptación
 
-Datos inventados. Montos en céntimos salvo que lleven «S/». «Error» = la operación falla sin devolver un monto o fecha, con un mensaje fijo que no repite la entrada. Los CA marcados (PA-n) usan la opción recomendada y se ajustan con la respuesta del usuario.
+Datos inventados. Montos en céntimos salvo que lleven «S/». «Error» = la operación falla sin devolver un monto o fecha, con un mensaje fijo que no repite la entrada. Los CA marcados (PA-n) salen de la respuesta del usuario a esa pregunta (Decisiones del usuario).
 
 **Dinero**
 
@@ -89,17 +89,18 @@ Las propiedades fijan la semilla y afirman que el caso buscado ocurre (H-41); si
 ## Riesgos conocidos
 
 - La regla de lint reconoce el dinero por el nombre (`…Centimos`): una multiplicación sobre una variable llamada `precio` no la ve. La barrera real es el tipo (CA-3): ese resultado no entra donde se pide `Centimos`.
-- ADR 0016 dice que `dominio` es el único que convierte a Lima, pero las apps web no pueden importarlo y necesitan mostrar fechas. El plan lo resuelve con un ADR nuevo; CA-22 fija el resultado.
+- ADR 0016 dice que `dominio` es el único que convierte a Lima, pero las apps web no pueden importarlo y necesitan mostrar fechas. Lo resuelve el ADR 0024; CA-22 fija el resultado.
 - El tope de S/ 21,474,836.47 es técnico y vale también para una suma: un reporte que lo pase falla con error, no con un monto falso. Se revisa en 025.
 
 ## Preguntas abiertas
 
-- **PA-1 · Miles al mostrar**: (a) `S/ 1,250.00` (recomendada) · (b) `S/ 1250.00`.
-- **PA-2 · Coma al escribir un precio**: (a) el punto separa los céntimos, la coma solo miles bien puestos, y `12,50` se rechaza con un mensaje que sugiere `12.50` (recomendada) · (b) `12,50` se entiende como S/ 12.50.
-- **PA-3 · Hora para personas**: (a) 12 horas, `3:30 p. m.` (recomendada) · (b) 24 horas, `15:30`.
-- **PA-4 · Cobro en efectivo** (ya no circulan monedas de 1 y 5 céntimos; CO-03 da S/ 11.47): (a) 006 calcula siempre exacto y el redondeo del efectivo se decide en 018 (recomendada) · (b) agregar aquí el redondeo del cobro en efectivo hacia abajo a S/ 0.10, y el delivery asume la diferencia.
+Ninguna. PA-1 a PA-4 quedaron respondidas el 2026-12-22.
 
 ## Decisiones del usuario
 
 - 2026-11-29 (`02-requerimientos.md`): comisión del 10 % sobre productos después de descuentos; el envío es íntegro para el delivery; recargo por tienda adicional.
-- 2026-12-22: «Empieza con la 006».
+- 2026-12-22: «Empieza con la 006». Spec aprobada, con `dominio` en los mutantes del CI completo.
+- 2026-12-22, **PA-1 · Miles al mostrar**: `S/ 1,250.00`. Descartado: `S/ 1250.00`.
+- 2026-12-22, **PA-2 · Coma al escribir un precio**: el punto separa los céntimos y la coma solo miles bien puestos; `12,50` se rechaza con un mensaje que sugiere `12.50`. Descartado: leer `12,50` como S/ 12.50.
+- 2026-12-22, **PA-3 · Hora para personas**: 12 horas, `14/02/2027, 3:30 p. m.`, siempre en hora de Lima. Descartado: 24 horas.
+- 2026-12-22, **PA-4 · Cobro en efectivo**: 006 calcula siempre el monto exacto (CO-03 da S/ 11.47); el redondeo del efectivo se decide en la spec 018. Descartado: redondear aquí a S/ 0.10.

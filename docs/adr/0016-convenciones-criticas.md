@@ -3,6 +3,7 @@
 - Estado: **aceptado** (puerta humana 2, 2026-11-29)
 - Fecha: 2026-11-29 · Paso: 0.3
 - Enmienda 2026-11-29 (spec 003, ADR 0018): el logger pasa de «censura por nombre» a «lista de campos permitidos».
+- Enmienda 2026-12-22 (spec 006, ADR 0024): el desfase UTC ↔ Lima y los textos para personas viven en `packages/contracts`; las decisiones de tiempo siguen solo en `dominio/tiempo`. Se usa `Intl`, no `@date-fns/tz`.
 
 ## Contexto
 
@@ -32,7 +33,7 @@ La metodología pide fijar aquí las convenciones críticas, porque el paso 0.4 
 
 **Tiempo**
 
-- La base y los contenedores trabajan en UTC. `packages/dominio/src/tiempo/` es el único lugar que convierte a America/Lima (con `@date-fns/tz`, sin fijar «−5» a mano).
+- La base y los contenedores trabajan en UTC. `packages/dominio/src/tiempo/` es el único lugar que convierte a America/Lima (sin fijar «−5» a mano; la enmienda del ADR 0024 cambia `@date-fns/tz` por `Intl` y pone el desfase y los textos en `packages/contracts`).
 - La hora actual siempre llega por el puerto `Reloj`.
 - Vigencias con intervalo semiabierto `[inicio, fin)`; «hasta 23:59:59» se guarda como fin = 00:00:00 del día siguiente en Lima.
 - Las promociones se evalúan con la hora de confirmación del pedido (RF-033).

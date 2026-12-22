@@ -251,7 +251,7 @@ Entrada del paso 0.4. Detalle de representación en el ADR 0016; config y log, e
 | | Sin secretos ni datos personales en logs | ESLint `no-console`; logger único con lista cerrada de campos permitidos y errores solo con tipo y código (ADR 0018), con pruebas, ocultos y mutantes que lo verifican | CI 1 |
 | **Zona horaria** | Se guarda en UTC | semgrep en migraciones: prohíbe `timestamp` sin zona | CI 1 |
 | | La hora actual llega por `Reloj` | ESLint prohíbe `new Date()` y `Date.now()` fuera del adaptador del reloj | CI 1 |
-| | Se evalúa en America/Lima en un solo módulo | ESLint prohíbe métodos de hora local de `Date` fuera de `dominio/tiempo`; las pruebas de dominio corren con `TZ=UTC` y `TZ=Asia/Tokyo` | CI 1 |
+| | El desfase de America/Lima sale de una sola función (`desfaseDeLima`, en `packages/contracts/src/textos.ts`, junto a los textos para personas); decidir con hora de Lima (día, vigencia) solo en `dominio/tiempo` (ADR 0024) | ESLint prohíbe métodos de hora local de `Date` fuera de `dominio/tiempo` (no ve `Intl` con otra zona: revisión final); las pruebas de `dominio` y `contracts` corren con `TZ=UTC` y `TZ=Asia/Tokyo` | CI 1 |
 | | Límite de vigencia | CO-04 como prueba | CI 1 |
 | **WhatsApp** | Todo envío pasa por `enviarWhatsApp()` | ESLint: el cliente de Meta solo se importa desde ese archivo; semgrep prohíbe la URL de la API de Meta en otro lugar | CI 1 |
 | **Meta simulado** | Simulador por defecto; real solo con `META_ENVIO_REAL=si` | Prueba que arranca sin variables y verifica que no sale ninguna petición; en todas las pruebas la red externa está bloqueada | CI 1 |

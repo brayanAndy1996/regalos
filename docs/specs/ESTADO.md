@@ -10,7 +10,7 @@ Una línea por spec; el detalle va en su `cierre.md`. Estados: borrador → apro
 | 004-aislamiento-tiendas | A | hecha | — | Fusionada a main por el PR #4. Envoltorios, RLS y cola por tienda; 75 ocultos, mutantes de db 89,09 %, 2 rondas adversariales. Sigue 005-acceso-y-sesiones (A) |
 | 005-acceso-y-sesiones | A | hecha | — | Fusionada a main por el PR #6. Acceso, sesiones y cookie; 65 ocultos, mutantes db 87,49 %, 2 rondas adversariales. Sigue 006-dinero-y-envio (A) |
 | 028-tiempos-ci-y-ocultos | D | hecha | — | Fusionada a main por el PR #8. Guardas de tiempos de CI (medidas, 80 %) y de ocultos (revisión escrita); 51 pruebas de hooks. Sigue 006-dinero-y-envio (A) |
-| 006-dinero-y-envio | A | borrador | — | Pendiente de aprobación del usuario; 4 preguntas de negocio abiertas (PA-1 a PA-4) |
+| 006-dinero-y-envio | A | en curso | T1 | Aprobada el 2026-12-22 con PA-1 a PA-4 respondidas; plan, tareas y ADR 0024 listos |
 | 007-tiendas-y-terminos | C | pendiente | — | Inicia el seed; hito H1 |
 | 008-config-plataforma | C | pendiente | — | — |
 | 009-catalogo | C | pendiente | — | — |
