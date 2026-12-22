@@ -209,7 +209,7 @@ jobs:
         include:
           - { etiqueta: aplicación, paquete: packages/aplicacion, timeout: 75 }
           - { etiqueta: API, paquete: apps/api, timeout: 55 }
-          - { etiqueta: db, paquete: packages/db, timeout: 240 }
+          - { etiqueta: db, paquete: packages/db, timeout: 200 }
           - { etiqueta: config, paquete: packages/config, timeout: 10 }
     timeout-minutes: ${{ matrix.timeout }}
     env:
