@@ -6,9 +6,13 @@ import { acceso } from './acceso.js';
 import { salud } from './salud.js';
 
 export * from './acceso.js';
+export * from './dinero.js';
 export * from './errores.js';
+export * from './errores-valor.js';
 export * from './meta.js';
 export * from './salud.js';
+export * from './textos.js';
+export * from './tiempo.js';
 
 /**
  * Contrato único de la API. Se escribe antes que el código (ADR 0010):
